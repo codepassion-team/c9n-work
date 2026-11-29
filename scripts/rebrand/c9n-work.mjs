@@ -1,0 +1,696 @@
+#!/usr/bin/env node
+// Re-applies the C9N Work rebrand on top of upstream t3code; idempotent.
+// Commands: apply, i18n-remap, check, mac-icons, i18n-audit [ref]. Order: scripts/rebrand/README.md.
+
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+const ROOT = NodePath.resolve(import.meta.dirname, "../..");
+const BRAND_DIR = NodePath.join(ROOT, "scripts/rebrand/brand");
+const SIDECAR = NodePath.join(ROOT, "scripts/rebrand/.i18n-sidecar.json");
+
+const PRODUCT = "C9N Work";
+
+// Upstream's own text, legal text and T3's website are not ours to rename.
+const EXCLUDED_PREFIXES = [
+  ".repos/",
+  "third-party-licenses/",
+  "apps/marketing/",
+  "packaging/aur/",
+  "scripts/rebrand/",
+];
+const EXCLUDED_FILES = new Set([
+  "LICENSE",
+  "TRADEMARK.md",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  ".github/SECURITY.md",
+  "pnpm-lock.yaml",
+]);
+const EXCLUDED_EXTENSIONS = new Set();
+// Search and speech tests use "T3 Code" as sample text against lowercase queries ("t3co").
+const SAMPLE_TEXT_TESTS = new Set([
+  "packages/shared/src/paletteSearch.test.ts",
+  "packages/shared/src/speech.test.ts",
+  "apps/server/src/speech/SpeechService.test.ts",
+]);
+// Lines about trademarks must keep naming T3 Code truthfully.
+const PROTECTED_LINE = /trademark/i;
+
+const TEXT_RULES = [
+  // Wordmark split by markup: <b>T3</b> Code.
+  [/\bT3(<\/[a-zA-Z]+>)(\s*)Code\b/g, "C9N$1$2Work"],
+  [/T3 Code/g, PRODUCT],
+  [/T3-Code/g, "C9N-Work"],
+  [/T3 Connect/g, "C9N Connect"],
+  [/com\.t3tools\.T3Code/g, "co.codepassion.C9NWork"],
+  [/com\.t3tools\.t3code/g, "co.codepassion.c9nwork"],
+  [/com\.t3tools\./g, "co.codepassion."],
+  [/X-T3Code-/g, "X-C9NWork-"],
+  // Encoded spaces in URLs and form bodies, and the bundle id inside test regexes.
+  [/T3(\+|%20)Code/g, "C9N$1Work"],
+  [/T3(\+|%20)Connect/g, "C9N$1Connect"],
+  [/com\\\.t3tools\\\.t3code/g, "co\\.codepassion\\.c9nwork"],
+  // Electron profile.
+  [/\bt3code-v2\b/g, "c9n-work"],
+  // Troubleshooting anchors follow the rebranded headings in docs/user/t3-connect-troubleshooting.md.
+  [
+    /the-tunnel-works-but-t3-code-does-not-answer/g,
+    "the-tunnel-works-but-c9n-work-does-not-answer",
+  ],
+  [
+    /the-t3-connect-address-does-not-resolve-or-answer/g,
+    "the-c9n-connect-address-does-not-resolve-or-answer",
+  ],
+  [/this-device-cant-reach-t3-connect/g, "this-device-cant-reach-c9n-connect"],
+  [/the-host-runs-an-older-t3-code/g, "the-host-runs-an-older-c9n-work"],
+  [/\bt3-connect-returned-an-error/g, "c9n-connect-returned-an-error"],
+  // Agents label tools with the MCP server's display name, now "C9N Work"; match both names.
+  [/(?<!\(\?:)t3\[-_ \]\?code/g, "(?:t3[-_ ]?code|c9n[-_ ]?work)"],
+];
+
+// Where to report bugs and read docs. Release downloads, update feeds, API calls, fixtures and
+// evals keep upstream's repository until C9N Work publishes its own releases.
+const REPOSITORY_LINK_FILES = new Set([
+  ".github/ISSUE_TEMPLATE/bug_report.yml",
+  ".github/ISSUE_TEMPLATE/config.yml",
+  ".github/scripts/test-delta.cjs",
+  "apps/desktop/gnome-extension/metadata.json",
+  "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
+  "apps/server/package.json",
+  "apps/server/src/triage/TriageService.ts",
+  "apps/server/src/triage/triagePrompt.ts",
+  "apps/web/src/components/settings/MultipleAccountsNote.tsx",
+  "apps/web/src/components/workflows/WorkflowRunsView.tsx",
+  "apps/web/src/lib/bootError.ts",
+]);
+const REPOSITORY_LINK = /github\.com\/pingdotgg\/t3code/g;
+const OWN_REPOSITORY = "github.com/codepassion-team/c9n-work";
+
+// Code that names `T3` (the workflow API global, scenario types) is an identifier, not the product.
+const IDENTIFIER_BEFORE =
+  /(?:[{(,<=:|&!?]|\b(?:const|let|var|type|interface|class|extends|implements|import|export|typeof|keyof|as|new|namespace|declare|return))\s*$/;
+const IDENTIFIER_AFTER = /^\s*[:,;)}=[\]]/;
+
+// Bare "T3" as product shorthand ("a T3 thread", "T3 requests ..."). Skips identifiers, paths,
+// file names, quoted monograms ("T3"), and other T3 products.
+function replaceBareT3(line, nextLine) {
+  return line.replace(/T3/g, (match, offset, whole) => {
+    const prev = whole[offset - 1] ?? "";
+    const next = whole[offset + 2] ?? "";
+    const before = whole.slice(0, offset);
+    const rest = whole.slice(offset + 2);
+    if (/[\w@./\\[-]/.test(prev)) return match;
+    if (/[\w./$-]/.test(next)) return match;
+    if (/["'`]/.test(prev) && prev === next) return match;
+    if (IDENTIFIER_BEFORE.test(before) || IDENTIFIER_AFTER.test(rest)) return match;
+    if (/^ (Chat|Tools)\b/.test(rest)) return match;
+    if (/^\s*$/.test(rest) && /^\s*(Chat|Tools)\b/.test(nextLine)) return match;
+    return PRODUCT;
+  });
+}
+
+// Wrapped JSX text splits phrases across lines ("through T3\n  Connect.").
+const WRAPPED_PHRASES = [
+  [/\bT3([ \t]*\n[ \t]*)Code\b/g, "C9N$1Work"],
+  [/\bT3([ \t]*\n[ \t]*)Connect\b/g, "C9N$1Connect"],
+];
+
+function rebrandText(text) {
+  let unwrapped = text;
+  for (const [pattern, replacement] of WRAPPED_PHRASES)
+    unwrapped = unwrapped.replace(pattern, replacement);
+  const lines = unwrapped.split("\n");
+  return lines
+    .map((line, index) => {
+      if (PROTECTED_LINE.test(line)) return line;
+      let out = line;
+      for (const [pattern, replacement] of TEXT_RULES) out = out.replace(pattern, replacement);
+      return replaceBareT3(out, lines[index + 1] ?? "");
+    })
+    .join("\n");
+}
+
+function rebrandFile(file, text) {
+  const next = rebrandText(text);
+  return REPOSITORY_LINK_FILES.has(file) ? next.replace(REPOSITORY_LINK, OWN_REPOSITORY) : next;
+}
+
+function trackedFiles() {
+  return NodeChildProcess.execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, maxBuffer: 1 << 28 })
+    .toString("utf8")
+    .split("\0")
+    .filter(Boolean)
+    .filter((file) => !EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix)))
+    .filter((file) => !EXCLUDED_FILES.has(file))
+    .filter((file) => !EXCLUDED_EXTENSIONS.has(NodePath.extname(file)))
+    .filter((file) => !SAMPLE_TEXT_TESTS.has(file));
+}
+
+function readText(file) {
+  const absolute = NodePath.join(ROOT, file);
+  if (!NodeFS.existsSync(absolute) || NodeFS.lstatSync(absolute).isSymbolicLink()) return undefined;
+  const buffer = NodeFS.readFileSync(absolute);
+  if (buffer.includes(0)) return undefined;
+  return buffer.toString("utf8");
+}
+
+function write(file, content) {
+  NodeFS.mkdirSync(NodePath.dirname(NodePath.join(ROOT, file)), { recursive: true });
+  NodeFS.writeFileSync(NodePath.join(ROOT, file), content);
+}
+
+// Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
+function edit(file, edits) {
+  let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+  for (const [from, to] of edits) {
+    if (text.includes(to) && !text.includes(from)) continue;
+    if (!text.includes(from)) throw new Error(`${file}: expected to find ${JSON.stringify(from)}`);
+    text = text.split(from).join(to);
+  }
+  write(file, text);
+}
+
+function gitMove(from, to) {
+  if (!NodeFS.existsSync(NodePath.join(ROOT, from))) return;
+  NodeChildProcess.execFileSync("git", ["mv", from, to], { cwd: ROOT });
+}
+
+const MARK_SVG = NodeFS.readFileSync(NodePath.join(BRAND_DIR, "mark.svg"), "utf8");
+const MARK_PATHS = [...MARK_SVG.matchAll(/<path d="([^"]+)"\/>/g)].map((match) => match[1]);
+if (MARK_PATHS.length !== 3) throw new Error("scripts/rebrand/brand/mark.svg must hold 3 paths");
+const MARK_VIEWBOX = "80 80 480.27 480";
+// The mark is 480 units wide; 80 of the icon layer's 128 units, centred.
+const MARK_IN_128 = "translate(10.667 10.667) scale(0.16667)";
+const MARK_BOUNDS_128 = { x: 24, y: 24, width: 80, height: 80 };
+const BRAND_GRADIENT = `<linearGradient id="c9n-brand" x1="80" y1="80" x2="560" y2="560" gradientUnits="userSpaceOnUse"><stop stop-color="#F04D2D"/><stop offset="0.49" stop-color="#EF3643"/><stop offset="1" stop-color="#ED1B5D"/></linearGradient>`;
+
+const markPaths = (attributes = "") =>
+  MARK_PATHS.map((d) => `<path d="${d}"${attributes}/>`).join("");
+
+function iconLayer({ gradient }) {
+  const fill = gradient ? ` fill="url(#c9n-brand)"` : ` fill="white"`;
+  const defs = gradient ? `\n  <defs>${BRAND_GRADIENT}</defs>` : "";
+  return `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">${defs}\n  <g transform="${MARK_IN_128}">${markPaths(fill)}</g>\n</svg>\n`;
+}
+
+const DEV_ANNOTATIONS = `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrowStart" markerWidth="5" markerHeight="5" refX="1.2" refY="2.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M4.5 0.6L1 2.5L4.5 4.4" fill="none" stroke="#DDF7FF" stroke-width="0.8" stroke-linecap="round"/>
+    </marker>
+    <marker id="arrowEnd" markerWidth="5" markerHeight="5" refX="3.8" refY="2.5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0.5 0.6L4 2.5L0.5 4.4" fill="none" stroke="#DDF7FF" stroke-width="0.8" stroke-linecap="round"/>
+    </marker>
+  </defs>
+  <g stroke="#DDF7FF" stroke-linecap="round" stroke-linejoin="round" opacity="0.9" stroke-width="0.44">
+    <path d="M24 20.5V15M104 20.5V15M20.5 24H15M20.5 104H15"/>
+    <path d="M25.4 17.6H102.6" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)"/>
+    <path d="M17.6 25.4V102.6" marker-start="url(#arrowStart)" marker-end="url(#arrowEnd)"/>
+  </g>
+</svg>
+`;
+
+function writeBrandMarks() {
+  write("README.md", NodeFS.readFileSync(NodePath.join(BRAND_DIR, "README.md"), "utf8"));
+  write(
+    "apps/web/src/components/T3Wordmark.tsx",
+    `import type { SVGProps } from "react";
+
+// C9N Work brand mark (Code Passion submark). Source: scripts/rebrand/brand/mark.svg.
+export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} viewBox="${MARK_VIEWBOX}" xmlns="http://www.w3.org/2000/svg">
+${MARK_PATHS.map((d) => `      <path d="${d}" fill="currentColor" />`).join("\n")}
+    </svg>
+  );
+}
+`,
+  );
+  write(
+    "apps/mobile/src/components/T3Wordmark.tsx",
+    `import type { ColorValue } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { withUniwind } from "uniwind";
+
+const ThemedPath = withUniwind(Path);
+
+const MARK_PATHS = [
+${MARK_PATHS.map((d) => `  "${d}",`).join("\n")}
+] as const;
+
+// C9N Work brand mark (Code Passion submark). Source: scripts/rebrand/brand/mark.svg.
+export function T3Wordmark(props: {
+  readonly height: number;
+  readonly color?: ColorValue;
+  readonly colorClassName?: string;
+}) {
+  return (
+    <Svg
+      accessibilityLabel="${PRODUCT}"
+      height={props.height}
+      width={props.height}
+      viewBox="${MARK_VIEWBOX}"
+    >
+      {MARK_PATHS.map((d) => (
+        <ThemedPath
+          key={d}
+          d={d}
+          color={props.color}
+          colorClassName={props.colorClassName}
+          fill="currentColor"
+        />
+      ))}
+    </Svg>
+  );
+}
+`,
+  );
+  write(
+    "apps/mobile/assets/widget/T3Mark.svg",
+    `<svg width="111" height="111" viewBox="${MARK_VIEWBOX}" fill="none" xmlns="http://www.w3.org/2000/svg">\n${markPaths(` fill="black"`)}\n</svg>\n`,
+  );
+  for (const variant of ["latest", "nightly"]) {
+    const file = `apps/desktop/resources/dmg/dmg-background-${variant}.svg`;
+    let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+    text = text.replace(
+      /  <!-- Official mark from apps\/web\/src\/components\/T3Wordmark\.tsx\. -->\n  <svg x="32" y="23"[\s\S]*?<\/svg>/,
+      `  <!-- C9N Work mark from scripts/rebrand/brand/mark.svg. -->\n  <svg x="32" y="20" width="24" height="24" viewBox="${MARK_VIEWBOX}" fill="#303034">\n    ${markPaths()}\n  </svg>`,
+    );
+    if (!text.includes("C9N Work mark")) throw new Error(`${file}: wordmark block not found`);
+    write(file, text);
+  }
+  write("assets/prod/app-icon.icon/Assets/text.svg", iconLayer({ gradient: true }));
+  // Glass translucency washes the brand gradient out; keep the colours true.
+  const prodIcon = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(ROOT, "assets/prod/app-icon.icon/icon.json"), "utf8"),
+  );
+  for (const group of prodIcon.groups) group.translucency = { enabled: false, value: 0 };
+  write("assets/prod/app-icon.icon/icon.json", `${JSON.stringify(prodIcon, null, 2)}\n`);
+  write("assets/dev/app-icon.icon/Assets/text.svg", iconLayer({ gradient: false }));
+  write("assets/nightly/app-icon.icon/Assets/text.svg", iconLayer({ gradient: false }));
+  write("assets/dev/app-icon.icon/Assets/annotations.svg", DEV_ANNOTATIONS);
+  write(
+    "assets/prod/logo.svg",
+    `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <defs>${BRAND_GRADIENT}</defs>\n  <path d="M0 10C0 4.47715 4.47715 0 10 0H118C123.523 0 128 4.47715 128 10V118C128 123.523 123.523 128 118 128H10C4.47715 128 0 123.523 0 118V10Z" fill="black"/>\n  <g transform="${MARK_IN_128}">${markPaths(` fill="url(#c9n-brand)"`)}</g>\n</svg>\n`,
+  );
+}
+
+function applyTargetedEdits() {
+  // Own data home, so C9N Work never opens a T3 Code install's database.
+  edit("apps/desktop/src/app/DesktopStatePaths.ts", [
+    [
+      `input.joinPath(input.homeDirectory, ".t3")`,
+      `input.joinPath(input.homeDirectory, ".c9n-work")`,
+    ],
+  ]);
+  edit("apps/server/src/os-jank.ts", [
+    [
+      `join(yield* HostProcess.HomeDirectory, ".t3")`,
+      `join(yield* HostProcess.HomeDirectory, ".c9n-work")`,
+    ],
+  ]);
+  edit("apps/server/src/cli/browser.ts", [
+    [`path.join(home, ".t3")`, `path.join(home, ".c9n-work")`],
+  ]);
+  edit("apps/server/src/device/sshDeviceScript.ts", [
+    [`path.join(os.homedir(), '.t3', 'device')`, `path.join(os.homedir(), '.c9n-work', 'device')`],
+  ]);
+  for (const file of [
+    "apps/server/scripts/migrate-dev-db.ts",
+    "apps/server/scripts/t3-sqlite-state.ts",
+  ]) {
+    edit(file, [
+      [`path.join(NodeOS.homedir(), ".t3")`, `path.join(NodeOS.homedir(), ".c9n-work")`],
+    ]);
+  }
+  // Own Electron profile and compile cache.
+  edit("apps/desktop/src/app/DesktopUserData.ts", [
+    [`current: "t3code-dev"`, `current: "c9n-work-dev"`],
+    [`current: "t3code-v2"`, `current: "c9n-work"`],
+    [
+      `path.join(input.appDataDirectory, "t3code", "Local State")`,
+      `path.join(input.appDataDirectory, "c9n-work-legacy", "Local State")`,
+    ],
+  ]);
+  edit("apps/desktop/src/compileCache.ts", [
+    [
+      `NodePath.join(cacheRoot, "t3code", "compile-cache")`,
+      `NodePath.join(cacheRoot, "c9n-work", "compile-cache")`,
+    ],
+  ]);
+  // URL schemes stay t3code://: desktop sign-in redirects through upstream's hosted Clerk to them.
+  edit("scripts/build-desktop-artifact.ts", [
+    [`executableName: "t3code"`, `executableName: "c9n-work"`],
+    [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
+    [`author: "T3 Tools"`, `author: "Code Passion"`],
+  ]);
+  edit("apps/mobile/app.config.ts", [[`slug: "t3-code"`, `slug: "c9n-work"`]]);
+  // Tests that pin the default data home and Electron profile.
+  edit("apps/desktop/src/app/DesktopEnvironment.test.ts", [
+    [`"/Users/alice/.t3/dev"`, `"/Users/alice/.c9n-work/dev"`],
+    [`"/Users/alice/.t3/userdata"`, `"/Users/alice/.c9n-work/userdata"`],
+  ]);
+  edit("apps/desktop/src/app/DesktopClerk.test.ts", [
+    [`"/tmp/app-data/t3code-dev"`, `"/tmp/app-data/c9n-work-dev"`],
+  ]);
+  edit("apps/desktop/src/app/DesktopUserData.test.ts", [
+    [`it.effect.each(["t3code", `, `it.effect.each(["c9n-work-legacy", `],
+  ]);
+  edit("apps/server/src/device/sshDeviceScript.test.ts", [[`".t3/device/`, `".c9n-work/device/`]]);
+  edit("apps/server/src/cli/config.test.ts", [
+    [`path.join(home, ".t3")`, `path.join(home, ".c9n-work")`],
+  ]);
+  edit("apps/server/src/cli/theme.test.ts", [
+    [`NodePath.join(home, ".t3", `, `NodePath.join(home, ".c9n-work", `],
+  ]);
+  edit("apps/server/src/cli/app.test.ts", [
+    [`NodePath.join(root, ".t3")`, `NodePath.join(root, ".c9n-work")`],
+  ]);
+  gitMove(
+    "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
+    "apps/desktop/resources/linux/co.codepassion.c9nwork.metainfo.xml",
+  );
+  edit("apps/desktop/resources/linux/co.codepassion.c9nwork.metainfo.xml", [
+    [`<name>T3 Tools Inc.</name>`, `<name>Code Passion Co., Ltd.</name>`],
+  ]);
+  // Wordmark suffixes and labels that sit beside the mark.
+  edit("apps/web/src/components/sidebar/SidebarChrome.tsx", [
+    [`<T3Wordmark aria-label="T3" `, `<T3Wordmark aria-label="${PRODUCT}" `],
+    [`{"Code"}`, `{"${PRODUCT}"}`],
+  ]);
+  edit("apps/web/src/components/ui/standalone-page.tsx", [
+    [
+      `<span className="text-lg font-medium tracking-tight">Code</span>`,
+      `<span className="text-lg font-medium tracking-tight">${PRODUCT}</span>`,
+    ],
+  ]);
+  edit("apps/mobile/src/components/CompactBrandTitle.tsx", [
+    [`const WORDMARK_SUFFIX = "Code";`, `const WORDMARK_SUFFIX = "${PRODUCT}";`],
+  ]);
+  // The product name is the copy now; the untranslated-copy waivers have nothing left to waive.
+  edit("apps/web/src/components/sidebar/SidebarChrome.tsx", [
+    [
+      `        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n`,
+      ``,
+    ],
+  ]);
+  edit("apps/web/src/components/ui/standalone-page.tsx", [
+    [
+      `          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n`,
+      ``,
+    ],
+  ]);
+  // "C9N Connect" is one character longer than "T3 Connect"; settings descriptions cap at 200.
+  edit("apps/web/src/components/settings/LabsSettingsPanel.tsx", [
+    [`. Turning it off stops every guest link.`, `. Turning it off stops all guest links.`],
+  ]);
+  // The longer name pushes these past the line width; the formatter would strand the waivers.
+  edit("apps/mobile/src/widgets/SubscriptionUsage.android.tsx", [
+    [
+      `    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text\n    { name: "Codex", detail: "Open C9N Work to connect", windows: [], expiresAt: 0, totalWindows: 0 },`,
+      `    {\n      name: "Codex",\n      // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text\n      detail: "Open C9N Work to connect",\n      windows: [],\n      expiresAt: 0,\n      totalWindows: 0,\n    },`,
+    ],
+    [
+      `    // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text\n    { name: "Claude", detail: "Open C9N Work to connect", windows: [], expiresAt: 0, totalWindows: 0 },`,
+      `    {\n      name: "Claude",\n      // oxlint-disable-next-line t3code/no-untranslated-copy -- widget fallback until the app publishes translated text\n      detail: "Open C9N Work to connect",\n      windows: [],\n      expiresAt: 0,\n      totalWindows: 0,\n    },`,
+    ],
+  ]);
+  edit("apps/mobile/src/widgets/subscriptionUsageSnapshot.ts", [
+    [`app: "T3"`, `app: "${PRODUCT}"`],
+  ]);
+  // Android foreground: keep the layer's gradient defs.
+  edit("scripts/export-android-icons.ts", [
+    [
+      `const TEXT = { x: 15.53, y: 37, width: 94.5, height: 57 };`,
+      `const TEXT = { x: ${MARK_BOUNDS_128.x}, y: ${MARK_BOUNDS_128.y}, width: ${MARK_BOUNDS_128.width}, height: ${MARK_BOUNDS_128.height} };`,
+    ],
+    [
+      '  const paths = text.match(/<path[^>]*\\/>/g) ?? [];\n  return yield* rasterize(\n    "foreground",\n    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),',
+      '  const defs = text.match(/<defs>[\\s\\S]*?<\\/defs>/)?.[0] ?? "";\n  const body = text.match(/<g [^>]*>[\\s\\S]*<\\/g>/)?.[0] ?? (text.match(/<path[^>]*\\/>/g) ?? []).join("");\n  return yield* rasterize(\n    "foreground",\n    canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),',
+    ],
+  ]);
+}
+
+const CATALOG_DIRS = [
+  "apps/web/src/i18n/translations",
+  "apps/mobile/src/i18n/translations",
+  "apps/desktop/src/i18n/translations",
+];
+
+function readJson(file) {
+  return JSON.parse(NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8"));
+}
+
+// Catalogs are keyed by a hash of the English text and its $context; renaming either changes
+// the key. Save every translation, then give a key the rename created the translation of the
+// key it replaced: a key that vanished with the same English.
+function saveI18nSidecar() {
+  const sidecar = {};
+  for (const dir of CATALOG_DIRS) {
+    const english = readJson(`${dir}/en.json`);
+    const locales = {};
+    for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
+      if (file === "en.json" || !file.endsWith(".json")) continue;
+      locales[file] = readJson(`${dir}/${file}`);
+    }
+    sidecar[dir] = { english, locales };
+  }
+  NodeFS.writeFileSync(SIDECAR, JSON.stringify(sidecar));
+}
+
+function remapI18n() {
+  if (!NodeFS.existsSync(SIDECAR)) throw new Error("run `apply` before `i18n-remap`");
+  const sidecar = JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8"));
+  const report = [];
+  for (const dir of CATALOG_DIRS) {
+    const english = readJson(`${dir}/en.json`);
+    const old = sidecar[dir];
+    const vanished = Object.keys(old.english).filter((key) => !(key in english));
+    for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
+      if (file === "en.json" || !file.endsWith(".json")) continue;
+      const locale = readJson(`${dir}/${file}`);
+      const oldLocale = old.locales[file] ?? {};
+      const byEnglish = new Map();
+      for (const key of vanished) {
+        const text = JSON.stringify(old.english[key]);
+        const translated = oldLocale[key];
+        if (translated === undefined || JSON.stringify(translated) === text) continue;
+        byEnglish.set(text, [...(byEnglish.get(text) ?? []), JSON.stringify(translated)]);
+      }
+      let restored = 0;
+      let ambiguous = 0;
+      for (const [key, text] of Object.entries(english)) {
+        if (key in old.english || JSON.stringify(locale[key]) !== JSON.stringify(text)) continue;
+        const candidates = [...new Set(byEnglish.get(JSON.stringify(text)) ?? [])];
+        if (candidates.length === 1) {
+          locale[key] = JSON.parse(candidates[0]);
+          restored += 1;
+        } else if (candidates.length > 1) {
+          ambiguous += 1;
+        }
+      }
+      write(`${dir}/${file}`, `${JSON.stringify(locale, null, 2)}\n`);
+      report.push(`${dir}/${file}: restored ${restored}, ambiguous ${ambiguous}`);
+    }
+  }
+  NodeFS.rmSync(SIDECAR);
+  console.log(report.join("\n"));
+}
+
+function apply() {
+  let changed = 0;
+  for (const file of trackedFiles()) {
+    const text = readText(file);
+    if (text === undefined) continue;
+    const next = rebrandFile(file, text);
+    if (next !== text) {
+      write(file, next);
+      changed += 1;
+    }
+  }
+  applyTargetedEdits();
+  writeBrandMarks();
+  saveI18nSidecar();
+  console.log(
+    `rebranded ${changed} files; next: i18n:generate in apps/web, apps/mobile, apps/desktop, then i18n-remap`,
+  );
+}
+
+function check() {
+  const leftovers = [];
+  for (const file of trackedFiles()) {
+    const text = readText(file);
+    if (text === undefined) continue;
+    if (rebrandFile(file, text) !== text) leftovers.push(file);
+  }
+  if (leftovers.length > 0) {
+    console.error(`T3 branding left in ${leftovers.length} files:\n${leftovers.join("\n")}`);
+    process.exit(1);
+  }
+  console.log("no rebrandable T3 branding left");
+}
+
+// Strings untranslated now but translated at `ref` (other than product names). Exits 1 on loss.
+function i18nAudit(ref) {
+  const lost = [];
+  for (const dir of CATALOG_DIRS) {
+    const atRef = (file) =>
+      JSON.parse(
+        NodeChildProcess.execFileSync("git", ["show", `${ref}:${dir}/${file}`], {
+          cwd: ROOT,
+          maxBuffer: 1 << 28,
+        }).toString(),
+      );
+    const untranslated = (english, locale) =>
+      new Set(
+        Object.keys(english)
+          .filter((key) => JSON.stringify(locale[key]) === JSON.stringify(english[key]))
+          .map((key) => JSON.stringify(english[key])),
+      );
+    const englishBefore = atRef("en.json");
+    const englishNow = readJson(`${dir}/en.json`);
+    for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
+      if (file === "en.json" || !file.endsWith(".json")) continue;
+      const before = untranslated(englishBefore, atRef(file));
+      const known = new Set(
+        Object.values(englishBefore).map((text) => rebrandText(JSON.stringify(text))),
+      );
+      for (const text of untranslated(englishNow, readJson(`${dir}/${file}`))) {
+        if (before.has(text) || !known.has(text)) continue;
+        if (before.has(text.replace(/C9N Connect/g, "T3 Connect").replace(/C9N Work/g, "T3 Code")))
+          continue;
+        lost.push(`${dir}/${file}: ${text}`);
+      }
+    }
+  }
+  if (lost.length > 0) {
+    console.error(`translations lost against ${ref}:\n${lost.join("\n")}`);
+    process.exit(1);
+  }
+  console.log(`no translations lost against ${ref}`);
+}
+
+// macOS pre-Tahoe dock icons. ictool only exports them full-bleed, so composite the classic
+// safe area (824px body inset 100px, rounded, soft shadow) from its iOS render. An
+// approximation of Icon Composer's manual export (assets/README.md), which stays the reference.
+async function macIcons() {
+  const { default: sharp } = await import("sharp");
+  const ictool = NodePath.join(
+    NodeChildProcess.execFileSync("xcode-select", ["-p"]).toString().trim(),
+    "../Applications/Icon Composer.app/Contents/Executables/ictool",
+  );
+  const variants = [
+    ["assets/dev/app-icon.icon", "assets/dev/blueprint-macos-1024.png"],
+    ["assets/nightly/app-icon.icon", "assets/nightly/nightly-macos-1024.png"],
+    ["assets/prod/app-icon.icon", "assets/prod/black-macos-1024.png"],
+  ];
+  const canvas = 1024;
+  const body = 824;
+  const inset = (canvas - body) / 2;
+  const radius = 185;
+  const roundedRect = (fill) =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${body}" height="${body}"><rect width="${body}" height="${body}" rx="${radius}" fill="${fill}"/></svg>`,
+    );
+  const temporary = NodeFS.mkdtempSync(
+    NodePath.join(NodeFS.realpathSync("/tmp"), "c9n-mac-icons-"),
+  );
+  for (const [source, target] of variants) {
+    const rendered = NodePath.join(temporary, "ios.png");
+    NodeChildProcess.execFileSync(ictool, [
+      NodePath.join(ROOT, source),
+      "--export-image",
+      "--output-file",
+      rendered,
+      "--platform",
+      "iOS",
+      "--rendition",
+      "Default",
+      "--width",
+      String(body),
+      "--height",
+      String(body),
+      "--scale",
+      "1",
+      "--design-generation",
+      "26",
+    ]);
+    const masked = await sharp(rendered)
+      .resize(body, body)
+      .composite([{ input: roundedRect("#fff"), blend: "dest-in" }])
+      .png()
+      .toBuffer();
+    const shadow = await sharp({
+      create: {
+        width: canvas,
+        height: canvas,
+        channels: 4,
+        background: { r: 0, g: 0, b: 0, alpha: 0 },
+      },
+    })
+      .composite([
+        {
+          input: await sharp(roundedRect("rgba(0,0,0,0.45)")).png().toBuffer(),
+          left: inset,
+          top: inset + 10,
+        },
+      ])
+      .blur(14)
+      .png()
+      .toBuffer();
+    await sharp(shadow)
+      .composite([{ input: masked, left: inset, top: inset }])
+      .png()
+      .toFile(NodePath.join(ROOT, target));
+    console.log(`wrote ${target}`);
+  }
+  NodeFS.rmSync(temporary, { recursive: true });
+}
+
+// The longer name grows the agent context a little; record what the budget test measures.
+function contextBudget() {
+  const test = "apps/server/src/provider/AgentContextBudget.test.ts";
+  let output = "";
+  try {
+    output = NodeChildProcess.execFileSync(
+      NodePath.join(ROOT, "node_modules/.bin/vp"),
+      ["test", "run", test],
+      {
+        cwd: ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+  } catch (error) {
+    output = `${error.stdout ?? ""}${error.stderr ?? ""}`;
+  }
+  const measured = Object.fromEntries(
+    [...output.replace(/\x1b\[[0-9;]*m/g, "").matchAll(/^\s*\+\s+"(\w+)": (\d+),?$/gm)].map(
+      (match) => [match[1], Number(match[2])],
+    ),
+  );
+  const file = "apps/server/src/provider/agentContextBudget.json";
+  if (Object.keys(measured).length === 0) {
+    console.log(`${file} already matches`);
+    return;
+  }
+  write(file, `${JSON.stringify({ ...readJson(file), ...measured }, null, 2)}\n`);
+  console.log(`${file}: ${JSON.stringify(measured)}`);
+}
+
+const command = process.argv[2];
+if (command === "mac-icons") await macIcons();
+else if (command === "apply") apply();
+else if (command === "i18n-remap") remapI18n();
+else if (command === "check") check();
+else if (command === "context-budget") contextBudget();
+else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");
+else {
+  console.error("usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref]");
+  process.exit(2);
+}

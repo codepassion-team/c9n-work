@@ -77,7 +77,7 @@ export function assertKiroEffortOutput(
   assert.isAbove(effortWrite, modelWrite);
   assert.isBelow(effortWrite, prompt);
 
-  // Kiro advertised the option for the written model before T3 wrote to it.
+  // Kiro advertised the option for the written model before C9N Work wrote to it.
   const advertised = frames
     .slice(modelWrite, effortWrite)
     .some(

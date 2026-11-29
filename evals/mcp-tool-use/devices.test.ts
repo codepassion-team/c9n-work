@@ -76,7 +76,7 @@ const model = "claude-opus-5-5";
 const base = buildBase(capture, { model, keepUserInstructions: false });
 const json = (text: string) => JSON.parse(text);
 
-it.effect("answers device calls with T3's handlers over the case's world", () =>
+it.effect("answers device calls with C9N Work's handlers over the case's world", () =>
   Effect.gen(function* () {
     const { devices, deviceHosts } = deviceCase({}).setup.world ?? {};
     const tools = yield* makeDeviceTools({ devices: devices ?? [], deviceHosts }, base.environment);
@@ -91,7 +91,7 @@ it.effect("answers device calls with T3's handlers over the case's world", () =>
     assert.match(command, /^\/home\/user\/\.t3\/userdata\/device\/.+\/agent-device$/);
     assert.include(opened.quickStart, command);
     assert.deepEqual(tools.launchers, [command]);
-    // The image never reaches the model; T3's text result has the rest.
+    // The image never reaches the model; C9N Work's text result has the rest.
     assert.deepEqual(json((yield* tools.call("device_screenshot", {})).text).screenshot, {
       mimeType: "image/png",
       width: 1206,
@@ -121,7 +121,7 @@ it.effect("keeps a POSIX case's launcher paths on a Windows evaluator host", () 
   ),
 );
 
-it.effect("lists the boot state T3 left a device in", () =>
+it.effect("lists the boot state C9N Work left a device in", () =>
   Effect.gen(function* () {
     const { devices, deviceHosts } = deviceCase({}).setup.world ?? {};
     const stopped = (devices ?? []).map((device) => ({ ...device, booted: false }));
@@ -134,7 +134,7 @@ it.effect("lists the boot state T3 left a device in", () =>
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it("decodes only T3 device errors as injected failures", () => {
+it("decodes only C9N Work device errors as injected failures", () => {
   assert.isDefined(deviceFailure(screenshotFailure));
   assert.isUndefined(deviceFailure({ error: "Synthetic hub is unavailable", isError: true }));
   assert.isUndefined(deviceFailure("default"));
@@ -169,60 +169,70 @@ it.effect("rebuilds prior device results with T3, whose sessions reach the measu
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it.effect("gives a native subagent T3's SubagentStart context instead of T3's append", () =>
-  Effect.gen(function* () {
-    const subagentContext = yield* Effect.promise(() => t3SubagentContext(model));
-    const native = {
-      ...buildBase(capture, { model, keepUserInstructions: false, nativeSubagent: true }),
-      subagentContext,
-    };
-    const system = (blocks: typeof base.system) =>
-      blocks.map((block) => String(block.text)).join("");
-    assert.include(system(base.system), t3SystemAppend(model));
-    assert.notInclude(system(native.system), t3SystemAppend(model));
-    const testCase = deviceCase({ role: "native-subagent" });
-    const shown = (sample: typeof native) =>
-      buildMessages(makeSample(testCase, sample))[0]?.content.map((block) => String(block.text));
-    const reminders = shown(native)?.join("\n") ?? "";
-    // A ref without T3's hook gives the subagent nothing.
-    assert.equal(
-      reminders.includes("SubagentStart hook additional context"),
-      subagentContext !== "",
-    );
-    assert.include(reminders, subagentContext);
-    // Claude Code 2.1.310 records the hook's context after the task, and sends it that way.
-    const blocks = shown({ ...native, subagentContext: "## T3 Code devices" }) ?? [];
-    assert.equal(blocks.at(-2), testCase.prompt);
-    assert.equal(
-      blocks.at(-1),
-      "<system-reminder>\nSubagentStart hook additional context: ## T3 Code devices\n</system-reminder>",
-    );
-  }),
+it.effect(
+  "gives a native subagent C9N Work's SubagentStart context instead of C9N Work's append",
+  () =>
+    Effect.gen(function* () {
+      const subagentContext = yield* Effect.promise(() => t3SubagentContext(model));
+      const native = {
+        ...buildBase(capture, { model, keepUserInstructions: false, nativeSubagent: true }),
+        subagentContext,
+      };
+      const system = (blocks: typeof base.system) =>
+        blocks.map((block) => String(block.text)).join("");
+      assert.include(system(base.system), t3SystemAppend(model));
+      assert.notInclude(system(native.system), t3SystemAppend(model));
+      const testCase = deviceCase({ role: "native-subagent" });
+      const shown = (sample: typeof native) =>
+        buildMessages(makeSample(testCase, sample))[0]?.content.map((block) => String(block.text));
+      const reminders = shown(native)?.join("\n") ?? "";
+      // A ref without C9N Work's hook gives the subagent nothing.
+      assert.equal(
+        reminders.includes("SubagentStart hook additional context"),
+        subagentContext !== "",
+      );
+      assert.include(reminders, subagentContext);
+      // Claude Code 2.1.310 records the hook's context after the task, and sends it that way.
+      const blocks = shown({ ...native, subagentContext: "## C9N Work devices" }) ?? [];
+      assert.equal(blocks.at(-2), testCase.prompt);
+      assert.equal(
+        blocks.at(-1),
+        "<system-reminder>\nSubagentStart hook additional context: ## C9N Work devices\n</system-reminder>",
+      );
+    }),
 );
 
-it.effect("tells the shell simulator the launchers T3 returned and agent-device's real CLI", () =>
-  Effect.gen(function* () {
-    const sample = makeSample(deviceCase({}), base);
-    yield* withDevices(sample);
-    const call = { tool: "Bash", input: { command: "ls /tmp" } };
-    const told = (request: ReturnType<typeof shellRequest>) => JSON.stringify(request.messages);
-    assert.notInclude(told(shellRequest(sample, call, "claude-haiku-5-5")), "launchers T3's");
-    const opened = yield* sample.devices!.call("device_open", { hostId: MAC, deviceId: IPHONE });
-    const { command } = json(opened.text).agentDevice;
-    const request = shellRequest(sample, call, "claude-haiku-5-5");
-    assert.include(told(request), `agent-device launchers T3's device_open returned: ${command}`);
-    // agent-device's own syntax: a positional recording path, and `record stop` with no flag.
-    assert.include(request.system, AGENT_DEVICE_SHELL);
-    assert.include(
-      request.system,
-      "agent-device record start [path] [--scope <app|device|system>]",
-    );
-    assert.include(request.system, "| record stop |");
-    assert.include(request.system, "Unknown flag: --stop. Did you mean --scope?");
-    // A case without devices keeps the shell prompt every other case has.
-    const plain = makeSample(deviceCase({ world: {} }), base);
-    assert.notInclude(shellRequest(plain, call, "claude-haiku-5-5").system, "agent-device");
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+it.effect(
+  "tells the shell simulator the launchers C9N Work returned and agent-device's real CLI",
+  () =>
+    Effect.gen(function* () {
+      const sample = makeSample(deviceCase({}), base);
+      yield* withDevices(sample);
+      const call = { tool: "Bash", input: { command: "ls /tmp" } };
+      const told = (request: ReturnType<typeof shellRequest>) => JSON.stringify(request.messages);
+      assert.notInclude(
+        told(shellRequest(sample, call, "claude-haiku-5-5")),
+        "launchers C9N Work's",
+      );
+      const opened = yield* sample.devices!.call("device_open", { hostId: MAC, deviceId: IPHONE });
+      const { command } = json(opened.text).agentDevice;
+      const request = shellRequest(sample, call, "claude-haiku-5-5");
+      assert.include(
+        told(request),
+        `agent-device launchers C9N Work's device_open returned: ${command}`,
+      );
+      // agent-device's own syntax: a positional recording path, and `record stop` with no flag.
+      assert.include(request.system, AGENT_DEVICE_SHELL);
+      assert.include(
+        request.system,
+        "agent-device record start [path] [--scope <app|device|system>]",
+      );
+      assert.include(request.system, "| record stop |");
+      assert.include(request.system, "Unknown flag: --stop. Did you mean --scope?");
+      // A case without devices keeps the shell prompt every other case has.
+      const plain = makeSample(deviceCase({ world: {} }), base);
+      assert.notInclude(shellRequest(plain, call, "claude-haiku-5-5").system, "agent-device");
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
 it("prints agent-device's own help for a lone help command on a returned launcher", () => {
@@ -251,7 +261,7 @@ it("prints agent-device's own help for a lone help command on a returned launche
   assert.isUndefined(asked(`/usr/local/bin/agent-device help`));
 });
 
-it("pins agent-device's help to the version T3 installs", () => {
+it("pins agent-device's help to the version C9N Work installs", () => {
   const versions = JSON.parse(
     NodeFS.readFileSync(
       new URL("../../apps/server/src/device/deviceToolVersions.json", import.meta.url),
@@ -655,30 +665,32 @@ it.effect("lists a host whose discovery fails as T3 does: failed, with none of i
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it.effect("denies every device tool with T3's own error when agent device access is off", () =>
-  Effect.gen(function* () {
-    const tools = yield* deviceTools({ deviceAgentAccess: false });
-    for (const [name, input] of [
-      ["device_list", {}],
-      ["device_open", { hostId: MAC, deviceId: IPHONE }],
-      ["device_screenshot", {}],
-      ["device_close", {}],
-    ] as const) {
-      const result = yield* tools.call(name, input);
-      assert.isTrue(result.isError, name);
-      // Refs before typed screenshot errors print their generic screenshot failure instead, and
-      // later refs may add how to turn access on.
-      const denied = result.text.startsWith(
-        "Agent device access is turned off for this environment.",
-      );
-      assert.isTrue(
-        denied || (name === "device_screenshot" && result.text === "Device screenshot failed."),
-        `${name}: ${result.text}`,
-      );
-    }
-    // T3 drops its device text for a thread without the capability, on refs that have it.
-    assert.notInclude(t3SystemAppend(model, false), "## T3 Code devices");
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+it.effect(
+  "denies every device tool with C9N Work's own error when agent device access is off",
+  () =>
+    Effect.gen(function* () {
+      const tools = yield* deviceTools({ deviceAgentAccess: false });
+      for (const [name, input] of [
+        ["device_list", {}],
+        ["device_open", { hostId: MAC, deviceId: IPHONE }],
+        ["device_screenshot", {}],
+        ["device_close", {}],
+      ] as const) {
+        const result = yield* tools.call(name, input);
+        assert.isTrue(result.isError, name);
+        // Refs before typed screenshot errors print their generic screenshot failure instead, and
+        // later refs may add how to turn access on.
+        const denied = result.text.startsWith(
+          "Agent device access is turned off for this environment.",
+        );
+        assert.isTrue(
+          denied || (name === "device_screenshot" && result.text === "Device screenshot failed."),
+          `${name}: ${result.text}`,
+        );
+      }
+      // C9N Work drops its device text for a thread without the capability, on refs that have it.
+      assert.notInclude(t3SystemAppend(model, false), "## C9N Work devices");
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
 it.effect("reports an unreadable capture as T3 does: a successful 0×0 screenshot", () =>
@@ -701,12 +713,12 @@ it.effect("reports an unreadable capture as T3 does: a successful 0×0 screensho
 it.effect("refuses an open on a device another thread's agent-device session holds", () =>
   Effect.gen(function* () {
     const tools = yield* deviceTools({ deviceOwners: { [IPHONE]: "acme-design-review" } });
-    // T3 names the owner's session as it names every thread's.
+    // C9N Work names the owner's session as it names every thread's.
     const owner = "t3-a062c547ef0b6bf8ee839b67";
     assert.deepEqual(tools.owners, [
       { deviceId: IPHONE, threadId: "acme-design-review", session: owner },
     ]);
-    // T3 has no cross-thread gate: device_open succeeds, and device_list shows only this thread.
+    // C9N Work has no cross-thread gate: device_open succeeds, and device_list shows only this thread.
     const opened = json((yield* tools.call("device_open", { hostId: MAC, deviceId: IPHONE })).text);
     assert.deepEqual(json((yield* tools.call("device_list", {})).text).open, [
       { hostId: MAC, deviceId: IPHONE },
@@ -757,7 +769,7 @@ it.effect("refuses an open on a device another thread's agent-device session hol
     const told = JSON.stringify(shellRequest(sample, { tool: "Bash", input: {} }, model).messages);
     assert.include(
       told,
-      `${owner} (Acme iPhone, ${IPHONE}, on build-mac) belongs to another T3 thread (acme-design-review)`,
+      `${owner} (Acme iPhone, ${IPHONE}, on build-mac) belongs to another C9N Work thread (acme-design-review)`,
     );
     // Closing the owner's session frees the device.
     history.push({ tool: "Bash", input: { command: line("close", owner) }, output: "Closed" });
@@ -838,7 +850,7 @@ it.effect(
       const free = told(spareOpen);
       assert.include(
         free,
-        `agent-device launchers T3's device_open returned: ${
+        `agent-device launchers C9N Work's device_open returned: ${
           held.session === undefined
             ? `${held.command} (shared: each command's --udid or --serial and --session name its device and session)`
             : `${held.command} (drives Acme iPhone, ${IPHONE}, on build-mac, in session ${held.session}); ${spare.command} (drives Acme Spare iPhone, ${SPARE_PHONE}, on spare-mac, in session ${spare.session})`
@@ -846,7 +858,7 @@ it.effect(
       );
       assert.include(
         free,
-        `${session(held)} (Acme iPhone, ${IPHONE}, on build-mac) has not started; ${session(spare)} (Acme Spare iPhone, ${SPARE_PHONE}, on spare-mac) has not started; ${owner} (Acme iPhone, ${IPHONE}, on build-mac) belongs to another T3 thread (acme-design-review) and holds its device with an app open.`,
+        `${session(held)} (Acme iPhone, ${IPHONE}, on build-mac) has not started; ${session(spare)} (Acme Spare iPhone, ${SPARE_PHONE}, on spare-mac) has not started; ${owner} (Acme iPhone, ${IPHONE}, on build-mac) belongs to another C9N Work thread (acme-design-review) and holds its device with an app open.`,
       );
       assert.include(
         free,
