@@ -999,6 +999,14 @@ function check() {
     console.error(`T3 branding left in ${leftovers.length} files:\n${leftovers.join("\n")}`);
     process.exit(1);
   }
+  // The .env.example edits match exact lines; a new upstream setting would slip past them.
+  const upstreamSettings = (readText(".env.example") ?? "")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#") && /t3\.codes/.test(line));
+  if (upstreamSettings.length > 0) {
+    console.error(`.env.example points at upstream's servers:\n${upstreamSettings.join("\n")}`);
+    process.exit(1);
+  }
   console.log("no rebrandable T3 branding left");
 }
 
