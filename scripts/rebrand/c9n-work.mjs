@@ -165,10 +165,12 @@ function write(file, content) {
 }
 
 // Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
+// The "already applied" test ignores whitespace: vp fmt may reflow an edit after it lands.
+const squash = (text) => text.replace(/\s+/g, "");
 function edit(file, edits) {
   let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
   for (const [from, to] of edits) {
-    if (text.includes(to) && !text.includes(from)) continue;
+    if (!text.includes(from) && squash(text).includes(squash(to))) continue;
     if (!text.includes(from)) throw new Error(`${file}: expected to find ${JSON.stringify(from)}`);
     text = text.split(from).join(to);
   }
@@ -187,15 +189,62 @@ const MARK_VIEWBOX = "80 80 480.27 480";
 // The mark is 480 units wide; 80 of the icon layer's 128 units, centred.
 const MARK_IN_128 = "translate(10.667 10.667) scale(0.16667)";
 const MARK_BOUNDS_128 = { x: 24, y: 24, width: 80, height: 80 };
-const BRAND_GRADIENT = `<linearGradient id="c9n-brand" x1="80" y1="80" x2="560" y2="560" gradientUnits="userSpaceOnUse"><stop stop-color="#F04D2D"/><stop offset="0.49" stop-color="#EF3643"/><stop offset="1" stop-color="#ED1B5D"/></linearGradient>`;
+// The official Code Passion colours: one gradient per shape, in MARK_PATHS order (arc, P, dot).
+// Source: codepassion-team/website src/assets/logos/CodePassion_Icon.svg.
+const BRAND_STOPS = [
+  ["0", "#F04D2D"],
+  ["0.4893", "#EF3643"],
+  ["0.5", "#EF3544"],
+  ["1", "#ED1B5D"],
+];
+const BRAND_GRADIENTS = [
+  ["121.6055", "181.8057", "538.7114", "422.6219"],
+  ["173.7739", "294.4993", "415.5654", "434.0977"],
+  ["287.8264", "301.4602", "353.5964", "339.4325"],
+];
+const BRAND_ID = "c9n-brand";
 
 const markPaths = (attributes = "") =>
   MARK_PATHS.map((d) => `<path d="${d}"${attributes}/>`).join("");
 
+const brandDefs = () =>
+  `<defs>${BRAND_GRADIENTS.map(
+    ([x1, y1, x2, y2], index) =>
+      `<linearGradient id="${BRAND_ID}-${index}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" gradientUnits="userSpaceOnUse">${BRAND_STOPS.map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`).join("")}</linearGradient>`,
+  ).join("")}</defs>`;
+
+const brandPaths = () =>
+  MARK_PATHS.map((d, index) => `<path d="${d}" fill="url(#${BRAND_ID}-${index})"/>`).join("");
+
+// JSX for the brand gradients. `id` renders each gradient id; `tags` names the SVG components.
+function brandJsx({ id, tags, indent }) {
+  const pad = " ".repeat(indent);
+  const gradients = BRAND_GRADIENTS.map(([x1, y1, x2, y2], index) =>
+    [
+      `${pad}  <${tags.gradient}`,
+      `${pad}    id=${id(index)}`,
+      `${pad}    x1="${x1}"`,
+      `${pad}    y1="${y1}"`,
+      `${pad}    x2="${x2}"`,
+      `${pad}    y2="${y2}"`,
+      `${pad}    gradientUnits="userSpaceOnUse"`,
+      `${pad}  >`,
+      ...BRAND_STOPS.map(
+        ([offset, color]) => `${pad}    <${tags.stop} offset="${offset}" stopColor="${color}" />`,
+      ),
+      `${pad}  </${tags.gradient}>`,
+    ].join("\n"),
+  );
+  const paths = MARK_PATHS.map(
+    (d, index) => `${pad}<${tags.path} d="${d}" fill=${id(index, true)} />`,
+  );
+  return [`${pad}<${tags.defs}>`, ...gradients, `${pad}</${tags.defs}>`, ...paths].join("\n");
+}
+
 function iconLayer({ gradient }) {
-  const fill = gradient ? ` fill="url(#c9n-brand)"` : ` fill="white"`;
-  const defs = gradient ? `\n  <defs>${BRAND_GRADIENT}</defs>` : "";
-  return `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">${defs}\n  <g transform="${MARK_IN_128}">${markPaths(fill)}</g>\n</svg>\n`;
+  const defs = gradient ? `\n  ${brandDefs()}` : "";
+  const paths = gradient ? brandPaths() : markPaths(` fill="white"`);
+  return `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">${defs}\n  <g transform="${MARK_IN_128}">${paths}</g>\n</svg>\n`;
 }
 
 const DEV_ANNOTATIONS = `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -219,13 +268,31 @@ function writeBrandMarks() {
   write("README.md", NodeFS.readFileSync(NodePath.join(BRAND_DIR, "README.md"), "utf8"));
   write(
     "apps/web/src/components/T3Wordmark.tsx",
-    `import type { SVGProps } from "react";
+    `import { useId, type SVGProps } from "react";
 
 // C9N Work brand mark (Code Passion submark). Source: scripts/rebrand/brand/mark.svg.
-export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
+// \`brand\` paints the official colours; otherwise the mark follows currentColor like any icon.
+export function T3Wordmark({
+  brand = false,
+  ...props
+}: SVGProps<SVGSVGElement> & { readonly brand?: boolean }) {
+  // Gradient ids are document-global, so each instance needs its own.
+  const id = useId().replace(/[^\\w-]/g, "");
   return (
     <svg {...props} viewBox="${MARK_VIEWBOX}" xmlns="http://www.w3.org/2000/svg">
-${MARK_PATHS.map((d) => `      <path d="${d}" fill="currentColor" />`).join("\n")}
+      {brand ? (
+        <>
+${brandJsx({
+  indent: 10,
+  tags: { defs: "defs", gradient: "linearGradient", stop: "stop", path: "path" },
+  id: (index, url) => (url ? "{`url(#${id}-" + index + ")`}" : "{`${id}-" + index + "`}"),
+})}
+        </>
+      ) : (
+        <>
+${MARK_PATHS.map((d) => `          <path d="${d}" fill="currentColor" />`).join("\n")}
+        </>
+      )}
     </svg>
   );
 }
@@ -234,7 +301,7 @@ ${MARK_PATHS.map((d) => `      <path d="${d}" fill="currentColor" />`).join("\n"
   write(
     "apps/mobile/src/components/T3Wordmark.tsx",
     `import type { ColorValue } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 import { withUniwind } from "uniwind";
 
 const ThemedPath = withUniwind(Path);
@@ -244,8 +311,10 @@ ${MARK_PATHS.map((d) => `  "${d}",`).join("\n")}
 ] as const;
 
 // C9N Work brand mark (Code Passion submark). Source: scripts/rebrand/brand/mark.svg.
+// \`brand\` paints the official colours; otherwise the mark follows the given colour like any icon.
 export function T3Wordmark(props: {
   readonly height: number;
+  readonly brand?: boolean;
   readonly color?: ColorValue;
   readonly colorClassName?: string;
 }) {
@@ -256,15 +325,25 @@ export function T3Wordmark(props: {
       width={props.height}
       viewBox="${MARK_VIEWBOX}"
     >
-      {MARK_PATHS.map((d) => (
-        <ThemedPath
-          key={d}
-          d={d}
-          color={props.color}
-          colorClassName={props.colorClassName}
-          fill="currentColor"
-        />
-      ))}
+      {props.brand ? (
+        <>
+${brandJsx({
+  indent: 10,
+  tags: { defs: "Defs", gradient: "LinearGradient", stop: "Stop", path: "Path" },
+  id: (index, url) => (url ? `"url(#${BRAND_ID}-${index})"` : `"${BRAND_ID}-${index}"`),
+})}
+        </>
+      ) : (
+        MARK_PATHS.map((d) => (
+          <ThemedPath
+            key={d}
+            d={d}
+            color={props.color}
+            colorClassName={props.colorClassName}
+            fill="currentColor"
+          />
+        ))
+      )}
     </Svg>
   );
 }
@@ -278,8 +357,9 @@ export function T3Wordmark(props: {
     const file = `apps/desktop/resources/dmg/dmg-background-${variant}.svg`;
     let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
     text = text.replace(
-      /  <!-- Official mark from apps\/web\/src\/components\/T3Wordmark\.tsx\. -->\n  <svg x="32" y="23"[\s\S]*?<\/svg>/,
-      `  <!-- C9N Work mark from scripts/rebrand/brand/mark.svg. -->\n  <svg x="32" y="20" width="24" height="24" viewBox="${MARK_VIEWBOX}" fill="#303034">\n    ${markPaths()}\n  </svg>`,
+      // Upstream's block on a fresh merge, ours on a re-run.
+      /  <!-- (?:Official mark from apps\/web\/src\/components\/T3Wordmark\.tsx|C9N Work mark from scripts\/rebrand\/brand\/mark\.svg)\. -->\n  <svg x="32" y="2[03]"[\s\S]*?<\/svg>/,
+      `  <!-- C9N Work mark from scripts/rebrand/brand/mark.svg. -->\n  <svg x="32" y="20" width="24" height="24" viewBox="${MARK_VIEWBOX}">\n    ${brandDefs()}\n    ${brandPaths()}\n  </svg>`,
     );
     if (!text.includes("C9N Work mark")) throw new Error(`${file}: wordmark block not found`);
     write(file, text);
@@ -296,11 +376,32 @@ export function T3Wordmark(props: {
   write("assets/dev/app-icon.icon/Assets/annotations.svg", DEV_ANNOTATIONS);
   write(
     "assets/prod/logo.svg",
-    `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  <defs>${BRAND_GRADIENT}</defs>\n  <path d="M0 10C0 4.47715 4.47715 0 10 0H118C123.523 0 128 4.47715 128 10V118C128 123.523 123.523 128 118 128H10C4.47715 128 0 123.523 0 118V10Z" fill="black"/>\n  <g transform="${MARK_IN_128}">${markPaths(` fill="url(#c9n-brand)"`)}</g>\n</svg>\n`,
+    `<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">\n  ${brandDefs()}\n  <path d="M0 10C0 4.47715 4.47715 0 10 0H118C123.523 0 128 4.47715 128 10V118C128 123.523 123.523 128 118 128H10C4.47715 128 0 123.523 0 118V10Z" fill="black"/>\n  <g transform="${MARK_IN_128}">${brandPaths()}</g>\n</svg>\n`,
   );
 }
 
 function applyTargetedEdits() {
+  // Brand placements show the official colours (the sidebar mark is set below); activity icons
+  // keep following currentColor.
+  // The brand mark keeps its exact colours, like the third-party marks.
+  edit("vite.config.ts", [
+    [
+      `files: ["apps/web/src/components/Icons.tsx", "apps/web/src/components/JetBrainsIcons.tsx"],`,
+      `files: [\n          "apps/web/src/components/Icons.tsx",\n          "apps/web/src/components/JetBrainsIcons.tsx",\n          "apps/web/src/components/T3Wordmark.tsx",\n        ],`,
+    ],
+  ]);
+  edit("apps/web/src/components/ui/standalone-page.tsx", [
+    [
+      `<T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />`,
+      `<T3Wordmark brand className="h-3 w-auto shrink-0" aria-hidden />`,
+    ],
+  ]);
+  edit("apps/mobile/src/components/CompactBrandTitle.tsx", [
+    [
+      `<T3Wordmark colorClassName="accent-icon" height={Math.round(15 * scale)} />`,
+      `<T3Wordmark brand height={Math.round(15 * scale)} />`,
+    ],
+  ]);
   // Own data home, so C9N Work never opens a T3 Code install's database.
   edit("apps/desktop/src/app/DesktopStatePaths.ts", [
     [
@@ -380,7 +481,7 @@ function applyTargetedEdits() {
   ]);
   // Wordmark suffixes and labels that sit beside the mark.
   edit("apps/web/src/components/sidebar/SidebarChrome.tsx", [
-    [`<T3Wordmark aria-label="T3" `, `<T3Wordmark aria-label="${PRODUCT}" `],
+    [`<T3Wordmark aria-label="T3" `, `<T3Wordmark brand aria-label="${PRODUCT}" `],
     [`{"Code"}`, `{"${PRODUCT}"}`],
   ]);
   edit("apps/web/src/components/ui/standalone-page.tsx", [
