@@ -12,5 +12,7 @@ node scripts/rebrand/c9n-work.mjs mac-icons
 node scripts/rebrand/c9n-work.mjs context-budget
 git diff --name-only --diff-filter=AMR -z -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cjs' '*.json' '*.md' '*.css' '*.yml' '*.yaml' \
   | xargs -0 vp fmt --no-error-on-unmatched-pattern
+# Longer names can push Rust lines past rustfmt's width.
+git diff --name-only --diff-filter=AMR -z -- '*.rs' | xargs -0 -r rustfmt --edition 2024
 node scripts/rebrand/c9n-work.mjs check
 node scripts/rebrand/c9n-work.mjs i18n-audit "${1:-upstream/main}"

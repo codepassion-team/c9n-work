@@ -32,6 +32,8 @@ const EXCLUDED_FILES = new Set([
   "SECURITY.md",
   ".github/SECURITY.md",
   "pnpm-lock.yaml",
+  // Tests packaging/aur, which keeps upstream's asset names.
+  "scripts/aur-release.test.ts",
 ]);
 const EXCLUDED_EXTENSIONS = new Set();
 // Search and speech tests use "T3 Code" as sample text against lowercase queries ("t3co").
@@ -81,6 +83,8 @@ const REPOSITORY_LINK_FILES = new Set([
   ".github/ISSUE_TEMPLATE/bug_report.yml",
   ".github/ISSUE_TEMPLATE/config.yml",
   ".github/scripts/test-delta.cjs",
+  // triagePrompt.ts embeds this file and a test keeps the two byte-identical.
+  ".github/triage/PLAYBOOK.md",
   "apps/desktop/gnome-extension/metadata.json",
   "apps/desktop/src/app/DesktopStartupRecovery.ts",
   "packages/contracts/src/environmentHttp.ts",

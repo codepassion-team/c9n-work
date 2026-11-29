@@ -64,7 +64,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("AUR release", 
       const version = nightly ? "1.2.4-nightly.20261104.1" : "1.2.3";
       const pkgname = nightly ? "t3code-nightly-bin" : "t3code-bin";
       const prefix =
-        naming === "versioned" ? `C9N-Work-${version}` : nightly ? "C9N-Work-Nightly" : "C9N-Work";
+        naming === "versioned" ? `T3-Code-${version}` : nightly ? "T3-Code-Nightly" : "T3-Code";
       const assets = [
         { name: `${prefix}-x86_64.AppImage`, digest: `sha256:${"a".repeat(64)}` },
         ...(failure === "missing"
@@ -73,7 +73,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("AUR release", 
               {
                 name:
                   failure === "version"
-                    ? "C9N-Work-1.2.2-arm64.AppImage"
+                    ? "T3-Code-1.2.2-arm64.AppImage"
                     : `${prefix}-arm64.AppImage`,
                 digest: failure === "digest" ? "invalid" : `sha256:${"b".repeat(64)}`,
               },
@@ -113,7 +113,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("AUR release", 
           { ...env, CARCH: arch },
         );
         assert.equal(Number(selected.code), 0, selected.stderr);
-        const localName = `C9N-Work-${version}-${upstreamArch}.AppImage`;
+        const localName = `T3-Code-${version}-${upstreamArch}.AppImage`;
         assert.deepEqual(selected.stdout.trim().split("\n"), [
           version.replace("-nightly.", "_nightly."),
           "x86_64 aarch64",
