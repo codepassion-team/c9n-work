@@ -557,26 +557,23 @@ const UPSTREAM_ONLY_WORKFLOWS = [
 ];
 const UPSTREAM_ONLY = "github.repository == 'pingdotgg/t3code'";
 
+// Guards the entry jobs (no `needs:`); every other job needs one of them, so it skips too.
+// Downstream conditions stay as upstream wrote them: workflow-credentials.test.cjs pins them.
 function guardUpstreamOnlyWorkflows() {
   for (const file of UPSTREAM_ONLY_WORKFLOWS) {
-    const lines = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8").split("\n");
-    const out = [];
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = lines[index];
-      const folded = /^    if: >-$/.test(line);
-      const single = /^    if: (.+)$/.exec(line);
-      if (folded) {
-        out.push(line);
-        // Every folded job condition in these files is a top-level && chain.
-        if (!(lines[index + 1] ?? "").includes(UPSTREAM_ONLY))
-          out.push(`      ${UPSTREAM_ONLY} &&`);
-      } else if (single && !single[1].includes(UPSTREAM_ONLY)) {
-        out.push(`    if: ${UPSTREAM_ONLY} && (${single[1]})`);
-      } else {
-        out.push(line);
-      }
-    }
-    write(file, out.join("\n"));
+    const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+    const jobsAt = text.indexOf("\njobs:\n");
+    const blocks = text.slice(jobsAt).split(/(?=^ {2}[\w-]+:$)/m);
+    const guarded = blocks.map((block) => {
+      if (!/^ {2}[\w-]+:$/m.test(block.split("\n")[0]) || /^ {4}needs:/m.test(block)) return block;
+      if (block.includes(UPSTREAM_ONLY)) return block;
+      if (/^ {4}if: >-$/m.test(block))
+        return block.replace(/^ {4}if: >-$/m, `    if: >-\n      ${UPSTREAM_ONLY} &&`);
+      const single = /^ {4}if: (.+)$/m.exec(block);
+      if (single) return block.replace(single[0], `    if: ${UPSTREAM_ONLY} && (${single[1]})`);
+      throw new Error(`${file}: entry job without an if: ${block.split("\n")[0]}`);
+    });
+    write(file, text.slice(0, jobsAt) + guarded.join(""));
   }
 }
 
