@@ -18,6 +18,8 @@ const EXCLUDED_PREFIXES = [
   "third-party-licenses/",
   "apps/marketing/",
   "packaging/aur/",
+  // pnpm-lock.yaml pins each patch's hash; editing one breaks frozen installs.
+  "patches/",
   "scripts/rebrand/",
 ];
 const EXCLUDED_FILES = new Set([
