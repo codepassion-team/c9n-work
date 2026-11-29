@@ -532,8 +532,29 @@ function applyCommandRename() {
   ]);
 }
 
+// Upstream's CI runs on Blacksmith runners, which this org does not have, so its jobs queue
+// forever. GitHub-hosted runners are free for public repositories.
+const RUNNER_LABELS = [
+  [/\bblacksmith-\d+vcpu-ubuntu-2404-arm\b/g, "ubuntu-24.04-arm"],
+  [/\bblacksmith-\d+vcpu-ubuntu-2404\b/g, "ubuntu-24.04"],
+  [/\bblacksmith-\d+vcpu-macos-\d+\b/g, "macos-latest"],
+  [/\bblacksmith-\d+vcpu-windows-2025\b/g, "windows-2025"],
+];
+
+function applyRunnerEdits() {
+  for (const file of trackedFiles()) {
+    if (!/^\.github\/(workflows|actions)\/.*\.ya?ml$/.test(file)) continue;
+    const text = readText(file);
+    if (text === undefined) continue;
+    let next = text;
+    for (const [pattern, label] of RUNNER_LABELS) next = next.replace(pattern, label);
+    if (next !== text) write(file, next);
+  }
+}
+
 function applyTargetedEdits() {
   applyCommandRename();
+  applyRunnerEdits();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
   // keep following currentColor.
   // The brand mark keeps its exact colours, like the third-party marks.
