@@ -188,7 +188,7 @@ describe("DesktopLinuxUrlHandler", () => {
     const entry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
       displayName: "C9N Work (Nightly)",
       execTarget: '/home/al ice/Apps/T3 "100%" $HOME\\x.AppImage',
-      scheme: "t3code",
+      scheme: "c9n",
       iconPath: "/home/al ice/icons/T3\\x.png",
     });
 
@@ -200,7 +200,7 @@ describe("DesktopLinuxUrlHandler", () => {
     );
     assert.include(entry, "NoDisplay=true");
     assert.notInclude(entry, "StartupWMClass=");
-    assert.include(entry, "MimeType=x-scheme-handler/t3code;");
+    assert.include(entry, "MimeType=x-scheme-handler/c9n;");
     assert.include(entry, "Icon=/home/al ice/icons/T3\\\\x.png");
   });
 
@@ -225,7 +225,7 @@ describe("DesktopLinuxUrlHandler", () => {
       const previousEntry = DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
         displayName: "C9N Work (Beta)",
         execTarget: previous,
-        scheme: "t3code",
+        scheme: "c9n",
       });
       assert.equal(
         DesktopLinuxUrlHandler.replacedVersionedAppImagePath({
@@ -255,7 +255,7 @@ describe("DesktopLinuxUrlHandler", () => {
           recorded.files[0]?.content,
           "Exec=/home/alice/Applications/C9N-Work.AppImage %U",
         );
-        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/t3code;");
+        assert.include(recorded.files[0]?.content, "MimeType=x-scheme-handler/c9n;");
         assert.deepEqual(recorded.commands, [
           {
             command: "update-desktop-database",
@@ -263,7 +263,7 @@ describe("DesktopLinuxUrlHandler", () => {
           },
           {
             command: "xdg-mime",
-            args: ["default", "co.codepassion.C9NWork.desktop", "x-scheme-handler/t3code"],
+            args: ["default", "co.codepassion.C9NWork.desktop", "x-scheme-handler/c9n"],
           },
         ]);
       });
@@ -281,7 +281,7 @@ describe("DesktopLinuxUrlHandler", () => {
         DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
           displayName: "C9N Work (Alpha)",
           execTarget: process.execPath,
-          scheme: "t3code",
+          scheme: "c9n",
           iconPath: "/home/alice/.local/share/icons/co.codepassion.C9NWork.desktop.png",
         }),
       );
@@ -308,7 +308,7 @@ describe("DesktopLinuxUrlHandler", () => {
         existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
           displayName: "C9N Work (Alpha)",
           execTarget: "/home/alice/Applications/C9N-Work.AppImage",
-          scheme: "t3code",
+          scheme: "c9n",
           iconPath: "/home/alice/.local/share/icons/co.codepassion.C9NWork.desktop.png",
         }),
       });
@@ -322,7 +322,7 @@ describe("DesktopLinuxUrlHandler", () => {
         },
         {
           command: "xdg-mime",
-          args: ["default", "co.codepassion.C9NWork.desktop", "x-scheme-handler/t3code"],
+          args: ["default", "co.codepassion.C9NWork.desktop", "x-scheme-handler/c9n"],
         },
       ]);
     });
@@ -337,7 +337,7 @@ describe("DesktopLinuxUrlHandler", () => {
         existingEntry: DesktopLinuxUrlHandler.renderUrlHandlerDesktopEntry({
           displayName: "C9N Work (Alpha)",
           execTarget: "/home/alice/Applications/C9N-Work.AppImage",
-          scheme: "t3code",
+          scheme: "c9n",
           iconPath,
         }),
       });

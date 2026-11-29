@@ -3189,8 +3189,8 @@
   "62450481c00d2ef3": "下書きの環境を利用できないため、文字起こしを整形できません。",
   "0674544195fcdc39": "元の文字起こしを追加しました。",
   "c64cb58d9cecbcd2": "文字起こしの整形に失敗しました",
-  "296496693cdac0db": "t3 コマンドを利用できません。",
-  "efbcef7bc9bbda01": "t3 コマンドの状態を読み込めませんでした。",
+  "c48b350d87a5bf1d": "The c9n command is unavailable.",
+  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
   "1bf6910332426e62": "デスクトップのネットワークアクセスを利用できません。",
   "453d2f1825d6e763": "デスクトップサーバーの公開状態を読み込めませんでした。",
   "2f388f3d76869c03": "公開されているデスクトップのエンドポイントを読み込めませんでした。",
@@ -6389,15 +6389,15 @@
   ],
   "216ab7514aea1d61": "エージェントなしで開始",
   "501ce2d99da8bfd1": "開始するにはエージェントを 1 つセットアップしてください。",
-  "8bc2717fb1e603e8": [
-    "C9N Work はアプリの改善のために仮名化された製品の使用状況データを収集します。オプトアウトの方法は",
+  "cc4b13d032843113": [
+    "C9N Work sends no product usage data unless you turn it on. See the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "プライバシーポリシー"
+      "c": "privacy policy"
     },
-    " をご覧ください。"
+    "."
   ],
   "b33f35083757b42c": [
     {
@@ -6471,35 +6471,37 @@
     "を実行してください。"
   ],
   "9d9b9624c7bd95df": "その他のフォルダー",
-  "1eb8f3d4695033fb": [
+  "6962675c2fbd2412": [
+    "Added to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " に追加しました。",
+    ". Open a new terminal to use",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n"
     },
-    " を使うには新しいターミナルを開いてください。"
+    "."
   ],
-  "ad72bb102aa39c31": [
+  "ac40ed9830c07799": [
+    "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n"
     },
-    " をどのターミナルからでも使えるようにします。",
+    " from any terminal. Adds one line to",
     " ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " に 1 行追加します。"
+    "."
   ],
   "f5d986fad54b4670": "PATH に追加",
   "7f5a37821edc1814": "許可済み",
@@ -8068,17 +8070,17 @@
     },
     ")"
   ],
-  "d0e747ae0c4f68a5": "t3 をインストールできませんでした",
-  "ba3ac338f36cba74": "t3 を削除できませんでした",
-  "9c942b53b58119b8": "t3 を PATH に追加できませんでした",
-  "826de011dcf852df": "新しいターミナルでは {path} にある別の t3 が先に実行されます。C9N Work の t3 を使うには、それを削除してください。",
-  "218c5ae6e18801c7": "C9N Work の CLI を、どのターミナルからでも `t3` として実行できるようにします。",
+  "0977a913ecd277df": "Could not install c9n",
+  "eb200902b31d8e57": "Could not remove c9n",
+  "298e0d192556ec33": "Could not add c9n to PATH",
+  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
   "4f6e93011ef2da6f": "{path} にインストールしました。使うには新しいターミナルを開いてください。",
   "371ca438cf467125": "{path} にインストールし、{file} で PATH に追加しました。使うには新しいターミナルを開いてください。",
   "fd3eece9d1a7ea38": "{path} にインストールしましたが、まだ PATH に含まれていません。",
-  "5fff98fa978bd008": "{path} にインストールしましたが、まだ PATH に含まれていません。`t3` を実行するには、そのフォルダーを PATH に追加してください。",
-  "dc06294dd4078b00": "削除",
-  "b707d919dbf0222a": "インストール",
+  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+  "67032064fd0f9cf1": "削除",
+  "21ef1d13d1bcbaf5": "インストール",
   "9a284b5893dc04a2": "OpenRouter のモデル",
   "c8361c16c47d5fb5": "文字起こしモデルを検索",
   "d72eccdd92d4f989": "この変更を保存できませんでした。接続を確認して、もう一度お試しください。",
@@ -10453,7 +10455,7 @@
   "c424bee294b9f778": "この環境は {organization} によって管理されています。一部の設定と機能は組織のポリシーに従います。",
   "82d9538af590f58c": "エージェントの確認、プロジェクトのインポート、スマートフォンのセットアップができます。",
   "6a48fd0a37e725a1": "法的情報",
-  "035b15b09c8196b1": "C9N Work が収集する仮名化された製品の使用状況データを含め、データの取り扱いについて。",
+  "20673df4f9663718": "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
   "e741b1ab9396053a": "データの取り扱いについて。{telemetryOff}",
   "d1210fa298195f90": "C9N Work が使用する依存関係、アセット、オプションのツールに関する通知。",
   "e39a57514be028e9": "レビュー",
@@ -12165,7 +12167,7 @@
   "0c5fc3b5e41e1956": "生成 スレッドタイトル プロンプト カスタム スタイル 命名 名前の変更 再生成 titles",
   "a83570bcb45d8fa1": "情報 更新を確認 アップデート ダウンロード インストール アップグレード リリース update",
   "d65bdf6748801734": "リリース チャンネル stable latest nightly プレリリース channel",
-  "0767c794edea8f03": "t3 コマンド",
+  "869c980e4458a304": "c9n command",
   "46dd4dc08c1e552f": "CLI ターミナル シェル パス インストール コマンドライン cli",
   "86479042bae0e2db": "モバイルアプリ",
   "dc2a999ca67ccf31": "スマートフォン タブレット iPhone iPad iOS Android App Store Google Play QR mobile",

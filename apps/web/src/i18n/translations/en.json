@@ -3191,8 +3191,8 @@
   "62450481c00d2ef3": "The draft's environment is unavailable for transcript cleanup.",
   "0674544195fcdc39": "The original transcript was added.",
   "c64cb58d9cecbcd2": "Transcript cleanup failed",
-  "296496693cdac0db": "The t3 command is unavailable.",
-  "efbcef7bc9bbda01": "Failed to load the t3 command state.",
+  "c48b350d87a5bf1d": "The c9n command is unavailable.",
+  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
   "1bf6910332426e62": "Desktop network access is unavailable.",
   "453d2f1825d6e763": "Failed to load desktop server exposure state.",
   "2f388f3d76869c03": "Failed to load advertised desktop endpoints.",
@@ -6412,8 +6412,8 @@
   ],
   "216ab7514aea1d61": "Start without an agent",
   "501ce2d99da8bfd1": "Set up one agent to start.",
-  "8bc2717fb1e603e8": [
-    "C9N Work collects pseudonymous product usage data to improve the app. To opt out, see the",
+  "cc4b13d032843113": [
+    "C9N Work sends no product usage data unless you turn it on. See the",
     " ",
     {
       "t": "a",
@@ -6499,7 +6499,7 @@
     "in this terminal."
   ],
   "9d9b9624c7bd95df": "Other folders",
-  "1eb8f3d4695033fb": [
+  "6962675c2fbd2412": [
     "Added to ",
     {
       "i": 1,
@@ -6511,16 +6511,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n"
     },
     "."
   ],
-  "ad72bb102aa39c31": [
+  "ac40ed9830c07799": [
     "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n"
     },
     " from any terminal. Adds one line to",
     " ",
@@ -8111,17 +8111,17 @@
       "v": "v"
     }
   ],
-  "d0e747ae0c4f68a5": "Could not install t3",
-  "ba3ac338f36cba74": "Could not remove t3",
-  "9c942b53b58119b8": "Could not add t3 to PATH",
-  "826de011dcf852df": "Another t3 at {path} runs first in a new terminal. Remove it to use C9N Work's.",
-  "218c5ae6e18801c7": "Run C9N Work's CLI as `t3` from any terminal.",
+  "0977a913ecd277df": "Could not install c9n",
+  "eb200902b31d8e57": "Could not remove c9n",
+  "298e0d192556ec33": "Could not add c9n to PATH",
+  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
   "4f6e93011ef2da6f": "Installed at {path}. Open a new terminal to use it.",
   "371ca438cf467125": "Installed at {path} and added to PATH in {file}. Open a new terminal to use it.",
   "fd3eece9d1a7ea38": "Installed at {path}, which is not on your PATH yet.",
-  "5fff98fa978bd008": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `t3`.",
-  "dc06294dd4078b00": "Remove",
-  "b707d919dbf0222a": "Install",
+  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+  "67032064fd0f9cf1": "Remove",
+  "21ef1d13d1bcbaf5": "Install",
   "9a284b5893dc04a2": "OpenRouter model",
   "c8361c16c47d5fb5": "Search transcription models",
   "d72eccdd92d4f989": "Couldn’t save this change. Check your connection and try again.",
@@ -10510,7 +10510,7 @@
   "c424bee294b9f778": "This environment is managed by {organization}. Some settings and features follow its policy.",
   "82d9538af590f58c": "See your agents, import projects, and set up your phone.",
   "6a48fd0a37e725a1": "Legal",
-  "035b15b09c8196b1": "How we handle your data, including the pseudonymous product usage data C9N Work collects.",
+  "20673df4f9663718": "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
   "e741b1ab9396053a": "How we handle your data. {telemetryOff}",
   "d1210fa298195f90": "Notices for dependencies, assets, and optional tools used by C9N Work.",
   "e39a57514be028e9": "Review",
@@ -12224,7 +12224,7 @@
   "0c5fc3b5e41e1956": "generated thread titles prompt custom style naming rename regenerate",
   "a83570bcb45d8fa1": "about check for updates download install upgrade release",
   "d65bdf6748801734": "release channel stable latest nightly prerelease",
-  "0767c794edea8f03": "t3 command",
+  "869c980e4458a304": "c9n command",
   "46dd4dc08c1e552f": "cli terminal shell path install command line",
   "86479042bae0e2db": "Mobile app",
   "dc2a999ca67ccf31": "phone tablet iPhone iPad iOS Android App Store Google Play QR",

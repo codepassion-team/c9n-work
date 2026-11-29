@@ -20,14 +20,18 @@ scripts/rebrand/sync.sh          # apply, i18n regenerate + remap, icons, format
 - "T3 Code", "T3 Connect", and product-shorthand "T3" in copy, prompts, tests, and docs.
 - Bundle ids (`co.codepassion.*`), Electron profile and data home (`~/.c9n-work`).
 - Bug-report and docs links in `REPOSITORY_LINK_FILES`.
+- URL schemes (`t3code://` -> `c9n://`, `SCHEME_EDITS`), the packaged app name and Keychain item (`c9n-work`), and the app-control socket directory.
+- The desktop app's own CLI command (`t3` -> `c9n`, `COMMAND_FILES`): its launcher, detection, help name and the copy about it.
+- Product analytics default off, and the onboarding and Settings notices say so.
 - The mark (`brand/mark.svg`, the Code Passion submark) in the web and mobile wordmarks, the DMG backgrounds, the iOS widget, and the Icon Composer layers.
 
 ## What it leaves alone, on purpose
 
 - `LICENSE`, `TRADEMARK.md`, `CONTRIBUTING.md`, the root `AGENTS.md`/`CLAUDE.md`, any line mentioning trademarks, `apps/marketing` (T3's website and legal pages), and `packaging/aur`.
 - "T3 Chat" and "T3 Tools" (other products and the copyright holder).
-- Internal names: `@t3tools/*`, `T3CODE_*`, the `t3` CLI, code identifiers.
-- `*.t3.codes` service endpoints, `t3code://` URL schemes, and every other `github.com/pingdotgg/t3code` reference (release downloads, update feeds, API calls, test fixtures).
+- Internal names: `@t3tools/*`, `T3CODE_*`, code identifiers.
+- The `t3` npm package, release archives, background service runtime and SSH host runtime (all fetched from upstream), and copy about running `t3` on other machines.
+- `*.t3.codes` service endpoints and every other `github.com/pingdotgg/t3code` reference (release downloads, update feeds, API calls, test fixtures).
 
 ## Icons
 

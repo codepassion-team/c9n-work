@@ -3191,8 +3191,8 @@
   "62450481c00d2ef3": "El entorno del borrador no está disponible para limpiar la transcripción.",
   "0674544195fcdc39": "Se añadió la transcripción original.",
   "c64cb58d9cecbcd2": "Falló la limpieza de la transcripción",
-  "296496693cdac0db": "El comando t3 no está disponible.",
-  "efbcef7bc9bbda01": "No se pudo cargar el estado del comando t3.",
+  "c48b350d87a5bf1d": "The c9n command is unavailable.",
+  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
   "1bf6910332426e62": "El acceso a la red del escritorio no está disponible.",
   "453d2f1825d6e763": "No se pudo cargar el estado de exposición del servidor de escritorio.",
   "2f388f3d76869c03": "No se pudieron cargar los endpoints anunciados del escritorio.",
@@ -6410,13 +6410,13 @@
   ],
   "216ab7514aea1d61": "Empezar sin agente",
   "501ce2d99da8bfd1": "Configura un agente para empezar.",
-  "8bc2717fb1e603e8": [
-    "C9N Work recopila datos de uso del producto seudonimizados para mejorar la app. Para desactivarlo, consulta la",
+  "cc4b13d032843113": [
+    "C9N Work sends no product usage data unless you turn it on. See the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "política de privacidad"
+      "c": "privacy policy"
     },
     "."
   ],
@@ -6496,30 +6496,30 @@
     "en esta terminal."
   ],
   "9d9b9624c7bd95df": "Otras carpetas",
-  "1eb8f3d4695033fb": [
-    "Añadido a ",
+  "6962675c2fbd2412": [
+    "Added to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ". Abre una terminal nueva para usar",
+    ". Open a new terminal to use",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n"
     },
     "."
   ],
-  "ad72bb102aa39c31": [
-    "Usa ",
+  "ac40ed9830c07799": [
+    "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n"
     },
-    " desde cualquier terminal. Añade una línea a",
+    " from any terminal. Adds one line to",
     " ",
     {
       "i": 2,
@@ -8104,17 +8104,17 @@
       "v": "v"
     }
   ],
-  "d0e747ae0c4f68a5": "No se pudo instalar t3",
-  "ba3ac338f36cba74": "No se pudo quitar t3",
-  "9c942b53b58119b8": "No se pudo añadir t3 al PATH",
-  "826de011dcf852df": "Otro t3 en {path} se ejecuta primero en una terminal nueva. Quítalo para usar el de C9N Work.",
-  "218c5ae6e18801c7": "Ejecuta la CLI de C9N Work como `t3` desde cualquier terminal.",
+  "0977a913ecd277df": "Could not install c9n",
+  "eb200902b31d8e57": "Could not remove c9n",
+  "298e0d192556ec33": "Could not add c9n to PATH",
+  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
   "4f6e93011ef2da6f": "Instalado en {path}. Abre una terminal nueva para usarlo.",
   "371ca438cf467125": "Instalado en {path} y añadido al PATH en {file}. Abre una terminal nueva para usarlo.",
   "fd3eece9d1a7ea38": "Instalado en {path}, que aún no está en tu PATH.",
-  "5fff98fa978bd008": "Instalado en {path}, que aún no está en tu PATH. Añade su carpeta a tu PATH para ejecutar `t3`.",
-  "dc06294dd4078b00": "Quitar",
-  "b707d919dbf0222a": "Instalar",
+  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+  "67032064fd0f9cf1": "Quitar",
+  "21ef1d13d1bcbaf5": "Instalar",
   "9a284b5893dc04a2": "Modelo de OpenRouter",
   "c8361c16c47d5fb5": "Buscar modelos de transcripción",
   "d72eccdd92d4f989": "No se pudo guardar este cambio. Comprueba tu conexión y vuelve a intentarlo.",
@@ -10499,7 +10499,7 @@
   "c424bee294b9f778": "Este entorno lo gestiona {organization}. Algunos ajustes y funciones siguen su política.",
   "82d9538af590f58c": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
   "6a48fd0a37e725a1": "Legal",
-  "035b15b09c8196b1": "Cómo tratamos tus datos, incluidos los datos de uso del producto seudonimizados que recopila C9N Work.",
+  "20673df4f9663718": "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
   "e741b1ab9396053a": "Cómo tratamos tus datos. {telemetryOff}",
   "d1210fa298195f90": "Avisos de las dependencias, recursos y herramientas opcionales que usa C9N Work.",
   "e39a57514be028e9": "Revisar",
@@ -12210,7 +12210,7 @@
   "0c5fc3b5e41e1956": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "a83570bcb45d8fa1": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "d65bdf6748801734": "canal de versiones estable latest nightly preliminar",
-  "0767c794edea8f03": "Comando t3",
+  "869c980e4458a304": "c9n command",
   "46dd4dc08c1e552f": "cli terminal shell ruta instalar línea de comandos",
   "86479042bae0e2db": "App móvil",
   "dc2a999ca67ccf31": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",

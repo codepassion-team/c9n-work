@@ -17,7 +17,7 @@ const APP_DISPLAY_NAME = isDevelopment ? "C9N Work (Dev)" : "C9N Work (Beta)";
 const APP_BUNDLE_ID = isDevelopment
   ? `co.codepassion.c9nwork.dev.${devBundleIdSuffix || "local"}`
   : "co.codepassion.c9nwork";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["c9n-dev"] : ["c9n"];
 const LAUNCHER_VERSION = 20;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,

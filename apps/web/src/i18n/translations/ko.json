@@ -3190,8 +3190,8 @@
   "62450481c00d2ef3": "초안의 환경을 사용할 수 없어 받아쓴 내용을 정리할 수 없습니다.",
   "0674544195fcdc39": "원본 받아쓰기 내용이 추가되었습니다.",
   "c64cb58d9cecbcd2": "받아쓴 내용 정리 실패",
-  "296496693cdac0db": "t3 명령을 사용할 수 없습니다.",
-  "efbcef7bc9bbda01": "t3 명령 상태를 불러오지 못했습니다.",
+  "c48b350d87a5bf1d": "The c9n command is unavailable.",
+  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
   "1bf6910332426e62": "데스크톱 네트워크 액세스를 사용할 수 없습니다.",
   "453d2f1825d6e763": "데스크톱 서버 노출 상태를 불러오지 못했습니다.",
   "2f388f3d76869c03": "알려진 데스크톱 엔드포인트를 불러오지 못했습니다.",
@@ -6387,15 +6387,15 @@
   ],
   "216ab7514aea1d61": "에이전트 없이 시작",
   "501ce2d99da8bfd1": "시작하려면 에이전트를 하나 설정하세요.",
-  "8bc2717fb1e603e8": [
-    "C9N Work는 앱 개선을 위해 가명 처리된 제품 사용 데이터를 수집합니다. 거부하려면",
+  "cc4b13d032843113": [
+    "C9N Work sends no product usage data unless you turn it on. See the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "개인정보처리방침"
+      "c": "privacy policy"
     },
-    "을 확인하세요."
+    "."
   ],
   "b33f35083757b42c": [
     {
@@ -6468,36 +6468,37 @@
     "을(를) 실행하세요."
   ],
   "9d9b9624c7bd95df": "기타 폴더",
-  "1eb8f3d4695033fb": [
+  "6962675c2fbd2412": [
+    "Added to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    "에 추가했습니다.",
+    ". Open a new terminal to use",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n"
     },
-    "을(를) 사용하려면 새 터미널을 여세요."
+    "."
   ],
-  "ad72bb102aa39c31": [
-    "어느 터미널에서나 ",
+  "ac40ed9830c07799": [
+    "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n"
     },
-    "을(를) 사용합니다.",
+    " from any terminal. Adds one line to",
     " ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    "에 한 줄을 추가합니다."
+    "."
   ],
   "f5d986fad54b4670": "PATH에 추가",
   "7f5a37821edc1814": "허용됨",
@@ -8070,17 +8071,17 @@
     },
     ")"
   ],
-  "d0e747ae0c4f68a5": "t3를 설치할 수 없습니다",
-  "ba3ac338f36cba74": "t3를 제거할 수 없습니다",
-  "9c942b53b58119b8": "t3를 PATH에 추가할 수 없습니다",
-  "826de011dcf852df": "새 터미널에서는 {path}의 다른 t3가 먼저 실행됩니다. C9N Work의 t3를 사용하려면 해당 항목을 제거하세요.",
-  "218c5ae6e18801c7": "어느 터미널에서나 C9N Work의 CLI를 `t3`로 실행합니다.",
+  "0977a913ecd277df": "Could not install c9n",
+  "eb200902b31d8e57": "Could not remove c9n",
+  "298e0d192556ec33": "Could not add c9n to PATH",
+  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
   "4f6e93011ef2da6f": "{path}에 설치되었습니다. 사용하려면 새 터미널을 여세요.",
   "371ca438cf467125": "{path}에 설치되었고 {file}에서 PATH에 추가되었습니다. 사용하려면 새 터미널을 여세요.",
   "fd3eece9d1a7ea38": "{path}에 설치되었지만 아직 PATH에 없습니다.",
-  "5fff98fa978bd008": "{path}에 설치되었지만 아직 PATH에 없습니다. `t3`를 실행하려면 해당 폴더를 PATH에 추가하세요.",
-  "dc06294dd4078b00": "제거",
-  "b707d919dbf0222a": "설치",
+  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+  "67032064fd0f9cf1": "제거",
+  "21ef1d13d1bcbaf5": "설치",
   "9a284b5893dc04a2": "OpenRouter 모델",
   "c8361c16c47d5fb5": "받아쓰기 모델 검색",
   "d72eccdd92d4f989": "이 변경 사항을 저장할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
@@ -10455,7 +10456,7 @@
   "c424bee294b9f778": "이 환경은 {organization}에서 관리합니다. 일부 설정과 기능은 해당 정책을 따릅니다.",
   "82d9538af590f58c": "에이전트를 확인하고, 프로젝트를 가져오고, 휴대폰을 설정하세요.",
   "6a48fd0a37e725a1": "법적 고지",
-  "035b15b09c8196b1": "C9N Work가 수집하는 가명 처리된 제품 사용 데이터를 포함해 데이터를 처리하는 방법입니다.",
+  "20673df4f9663718": "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
   "e741b1ab9396053a": "데이터를 처리하는 방법입니다. {telemetryOff}",
   "d1210fa298195f90": "C9N Work에서 사용하는 종속성, 에셋, 선택적 도구에 대한 고지입니다.",
   "e39a57514be028e9": "검토",
@@ -12161,7 +12162,7 @@
   "0c5fc3b5e41e1956": "생성된 스레드 제목 프롬프트 사용자 지정 스타일 이름 지정 이름 바꾸기 다시 생성",
   "a83570bcb45d8fa1": "정보 업데이트 확인 다운로드 설치 업그레이드 릴리스",
   "d65bdf6748801734": "릴리스 채널 안정 latest nightly 사전 릴리스",
-  "0767c794edea8f03": "t3 명령",
+  "869c980e4458a304": "c9n command",
   "46dd4dc08c1e552f": "CLI 터미널 셸 경로 설치 명령줄",
   "86479042bae0e2db": "모바일 앱",
   "dc2a999ca67ccf31": "휴대폰 태블릿 iPhone iPad iOS Android App Store Google Play QR",

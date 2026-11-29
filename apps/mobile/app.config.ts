@@ -80,7 +80,7 @@ const RELEASE_ASSETS = {
 const VARIANT_CONFIG = {
   development: {
     appName: "C9N Work Dev",
-    scheme: "t3code-dev",
+    scheme: "c9n-dev",
     iosBundleIdentifier: "co.codepassion.c9nwork.dev",
     androidPackage: "co.codepassion.c9nwork.dev",
     relyingParty: "clerk.t3.codes",
@@ -88,7 +88,7 @@ const VARIANT_CONFIG = {
   },
   preview: {
     appName: "C9N Work Preview",
-    scheme: "t3code-preview",
+    scheme: "c9n-preview",
     iosBundleIdentifier: "co.codepassion.c9nwork.preview",
     androidPackage: "co.codepassion.c9nwork.preview",
     relyingParty: "clerk.t3.codes",
@@ -96,7 +96,7 @@ const VARIANT_CONFIG = {
   },
   production: {
     appName: "C9N Work",
-    scheme: "t3code",
+    scheme: "c9n",
     iosBundleIdentifier: "co.codepassion.c9nwork",
     androidPackage: "co.codepassion.c9nwork",
     relyingParty: "clerk.t3.codes",

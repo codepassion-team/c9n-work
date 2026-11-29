@@ -30,7 +30,7 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()("DeviceError"
 }) {}
 
 export const APP_ID = "co.codepassion.c9nwork.dev";
-export const SCHEME = "t3code-dev";
+export const SCHEME = "c9n-dev";
 
 export interface ProbeState {
   readonly route: {

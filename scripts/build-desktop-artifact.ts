@@ -2915,7 +2915,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "C9N Work",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["c9n", "c9n-dev"],
         },
         {
           name: "Web site URL",
@@ -2968,7 +2968,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       protocols: [
         {
           name: "C9N Work",
-          schemes: ["t3code", "t3code-dev"],
+          schemes: ["c9n", "c9n-dev"],
         },
       ],
       desktop: {
@@ -3967,7 +3967,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? path.join(stageAppDir, WINDOWS_SERVER_RESOURCE_SOURCE_DIR, WINDOWS_SERVER_ASAR_RESOURCE)
       : undefined;
   const stagePackageJson: StagePackageJson = {
-    name: "t3code",
+    name: "c9n-work",
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
@@ -3978,7 +3978,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     description:
       "C9N Work is an open-source desktop app for coding agents. Work with your existing agent subscriptions, review code changes, and run commands in your projects. Connect from desktop, web, or mobile to continue working remotely.",
     license: "MIT",
-    homepage: "https://t3.codes",
+    homepage: "https://github.com/codepassion-team/c9n-work",
     author: "Code Passion",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(

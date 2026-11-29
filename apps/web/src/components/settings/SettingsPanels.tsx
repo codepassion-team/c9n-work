@@ -2587,7 +2587,7 @@ export function AboutSettingsPanel() {
           description={
             telemetryOff === undefined
               ? gt(
-                  "How we handle your data, including the pseudonymous product usage data C9N Work collects.",
+                  "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
                 )
               : gt("How we handle your data. {telemetryOff}", { telemetryOff })
           }

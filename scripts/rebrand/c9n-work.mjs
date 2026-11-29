@@ -80,6 +80,8 @@ const REPOSITORY_LINK_FILES = new Set([
   ".github/ISSUE_TEMPLATE/config.yml",
   ".github/scripts/test-delta.cjs",
   "apps/desktop/gnome-extension/metadata.json",
+  "apps/desktop/src/app/DesktopStartupRecovery.ts",
+  "packages/contracts/src/environmentHttp.ts",
   "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
   "apps/server/package.json",
   "apps/server/src/triage/TriageService.ts",
@@ -380,7 +382,158 @@ ${brandJsx({
   );
 }
 
+// URL schemes: t3code:// -> c9n://, t3code-dev:// -> c9n-dev://, t3code-preview:// -> c9n-preview://.
+// The desktop UI is served from c9n://app, so its storage is separate from T3 Code's.
+// Upstream's hosted sign-in (Clerk) only redirects to t3code://, so it stops working with this.
+const SCHEME_LINKS = [
+  ["t3code-dev://", "c9n-dev://"],
+  ["t3code-preview://", "c9n-preview://"],
+  ["t3code://", "c9n://"],
+];
+// Source files whose scheme strings are not in "scheme://" form, with exact edits.
+const SCHEME_EDITS = {
+  "apps/desktop/src/electron/ElectronProtocol.ts": [
+    [`DESKTOP_PRODUCTION_SCHEME = "t3code"`, `DESKTOP_PRODUCTION_SCHEME = "c9n"`],
+    [`DESKTOP_DEVELOPMENT_SCHEME = "t3code-dev"`, `DESKTOP_DEVELOPMENT_SCHEME = "c9n-dev"`],
+  ],
+  "scripts/build-desktop-artifact.ts": [
+    [`schemes: ["t3code", "t3code-dev"]`, `schemes: ["c9n", "c9n-dev"]`],
+  ],
+  "apps/desktop/scripts/electron-launcher.mjs": [
+    [`isDevelopment ? ["t3code-dev"] : ["t3code"]`, `isDevelopment ? ["c9n-dev"] : ["c9n"]`],
+  ],
+  "packages/shared/src/codexAuthHandoff.ts": [
+    [
+      '`${development ? "t3code-dev" : "t3code"}://auth/codex`',
+      '`${development ? "c9n-dev" : "c9n"}://auth/codex`',
+    ],
+    [`(development ? "t3code-dev:" : "t3code:")`, `(development ? "c9n-dev:" : "c9n:")`],
+  ],
+  "packages/shared/src/providerAuthReturnUrl.ts": [
+    [`["t3code:", "t3code-dev:"]`, `["c9n:", "c9n-dev:"]`],
+  ],
+  "packages/shared/src/promptLinks.ts": [
+    [`APP_SCHEME = /^t3code(?:-[a-z]+)?:$/`, `APP_SCHEME = /^c9n(?:-[a-z]+)?:$/`],
+    [`scheme = "t3code"`, `scheme = "c9n"`],
+  ],
+  "packages/shared/src/providerAuthReturnUrl.test.ts": [
+    [`it.each(["t3code", "t3code-dev"])`, `it.each(["c9n", "c9n-dev"])`],
+  ],
+  // Relaunch drops the link that launched it, matching the scheme case-insensitively.
+  "apps/desktop/src/app/DesktopLifecycle.test.ts": [[`"T3CODE://pair`, `"C9N://pair`]],
+  "packages/shared/src/remote.ts": [
+    [`APP_LINK_PROTOCOL = /^t3code(?:-[a-z]+)?:$/`, `APP_LINK_PROTOCOL = /^c9n(?:-[a-z]+)?:$/`],
+  ],
+  "apps/mobile/app.config.ts": [
+    [`scheme: "t3code-dev"`, `scheme: "c9n-dev"`],
+    [`scheme: "t3code-preview"`, `scheme: "c9n-preview"`],
+    [`scheme: "t3code",`, `scheme: "c9n",`],
+  ],
+  "apps/mobile/src/lib/appLinking.ts": [
+    [`/^t3code(-dev|-preview)?:\\/*$/`, `/^c9n(-dev|-preview)?:\\/*$/`],
+  ],
+  "apps/mobile/src/features/connection/pairing.ts": [
+    [`url.protocol === "t3code:"`, `url.protocol === "c9n:"`],
+  ],
+  "apps/mobile/src/features/agent-awareness/androidNotifications.ts": [[`?? "t3code"`, `?? "c9n"`]],
+  "apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt":
+    [
+      [
+        `prefs.getString("scheme", "t3code") ?: "t3code"`,
+        `prefs.getString("scheme", "c9n") ?: "c9n"`,
+      ],
+    ],
+  "apps/mobile/package.json": [
+    ["--scheme t3code-dev", "--scheme c9n-dev"],
+    ["--scheme t3code-preview", "--scheme c9n-preview"],
+    ['--scheme t3code"', '--scheme c9n"'],
+  ],
+  "scripts/mobile-showcase.ts": [[`APP_SCHEME = "t3code"`, `APP_SCHEME = "c9n"`]],
+  "scripts/mobile-e2e.ts": [[`"t3code-dev",`, `"c9n-dev",`]],
+  "scripts/scenarios/t3-mobile.ts": [[`SCHEME = "t3code-dev"`, `SCHEME = "c9n-dev"`]],
+  "scripts/mobile-behavior/device.ts": [[`SCHEME = "t3code-dev"`, `SCHEME = "c9n-dev"`]],
+  "scripts/scenarios/start-app.ts": [[`"--scheme", "t3code-dev"`, `"--scheme", "c9n-dev"`]],
+  // Linux registers the scheme as a MIME handler.
+  "apps/desktop/src/app/DesktopLinuxUrlHandler.test.ts": [
+    [`scheme: "t3code",`, `scheme: "c9n",`],
+    [`x-scheme-handler/t3code`, `x-scheme-handler/c9n`],
+  ],
+  "apps/desktop/src/app/DesktopPreReadyPlatform.test.ts": [
+    [`x-scheme-handler/t3code`, `x-scheme-handler/c9n`],
+  ],
+};
+
+function applySchemeEdits() {
+  for (const [file, edits] of Object.entries(SCHEME_EDITS)) edit(file, edits);
+  // "scheme://" literals (origins, deep links, test fixtures) anywhere in tracked source.
+  for (const file of trackedFiles()) {
+    if (!/\.(ts|tsx|mjs|cjs|js|sh|kt|swift|md)$/.test(file)) continue;
+    const text = readText(file);
+    if (text === undefined || !text.includes("t3code")) continue;
+    let next = text;
+    for (const [from, to] of SCHEME_LINKS) next = next.split(from).join(to);
+    if (next !== text) write(file, next);
+  }
+}
+
+// The desktop app's own CLI command is `c9n`. The npm package, release archives, the background
+// service runtime and SSH hosts still come from upstream and stay `t3`, so only the command the
+// desktop app installs, its detection, its help name and the copy about it change.
+// `t3`, and the Windows `t3.cmd` / `t3.exe` launchers.
+const COMMAND_TOKEN = /(?<![\w@./-])t3(?=\.(?:cmd|exe)\b|(?![\w.-]))/g;
+const NPM_PACKAGE_LINE = /npx t3|"name":"t3"|t3@|t3-launcher|node_modules|npm/;
+const COMMAND_FILES = {
+  // The marker finds links older builds wrote; it must stay word for word.
+  "apps/desktop/src/app/DesktopCliShim.ts": /MARKER = /,
+  "apps/desktop/src/app/DesktopCliCommand.ts": null,
+  "apps/desktop/src/app/DesktopCliShim.test.ts": /MARKER/,
+  "apps/desktop/src/app/DesktopCliCommand.test.ts": null,
+  "apps/web/src/components/settings/CliCommandSettingsRow.tsx": null,
+  "apps/web/src/state/desktopCliCommand.ts": null,
+  "apps/server/src/binCli.ts": null,
+  // Tests that pin the command. Lines about the npm package (`npx t3`, `"name":"t3"`, `t3@`)
+  // describe upstream's artifact and stay.
+  "apps/server/src/cli/invocation.test.ts": NPM_PACKAGE_LINE,
+  "apps/server/src/cli/up.test.ts": NPM_PACKAGE_LINE,
+  "apps/server/src/cli/pair.test.ts": NPM_PACKAGE_LINE,
+  "apps/web/src/lib/bootError.test.ts": NPM_PACKAGE_LINE,
+  // Command paths a feedback report may name, and the client labels shown in Settings.
+  "apps/server/src/feedback/FeedbackReport.ts": /T3_PREFIX = /,
+  "apps/server/src/cli/feedback.test.ts": NPM_PACKAGE_LINE,
+  "apps/server/src/feedback/FeedbackService.test.ts": NPM_PACKAGE_LINE,
+  "apps/server/src/cli/workflow.test.ts": NPM_PACKAGE_LINE,
+};
+
+function applyCommandRename() {
+  for (const [file, keep] of Object.entries(COMMAND_FILES)) {
+    const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+    const next = text
+      .split("\n")
+      .map((line) => (keep?.test(line) ? line : line.replace(COMMAND_TOKEN, "c9n")))
+      .join("\n");
+    if (next !== text) write(file, next);
+  }
+  edit("apps/server/src/cli/server.ts", [["Same as `t3`.", "Same as `c9n`."]]);
+  edit("apps/server/src/cli/invocation.ts", [
+    ["return `t3 ${input.subcommand}`;", "return `c9n ${input.subcommand}`;"],
+    ["command !== `t3 ${subcommand}`", "command !== `c9n ${subcommand}`"],
+    [`resolveCommandPath("t3")`, `resolveCommandPath("c9n")`],
+  ]);
+  edit("apps/web/src/lib/bootError.ts", [
+    [`state.onPath ? "t3 triage"`, `state.onPath ? "c9n triage"`],
+  ]);
+  edit("apps/web/src/components/settings/settingsSearch.ts", [
+    [`msg("t3 command")`, `msg("c9n command")`],
+  ]);
+  edit("apps/web/src/components/onboarding/WelcomePage.tsx", [
+    ["The phone and `t3` on PATH", "The phone and `c9n` on PATH"],
+    ["The desktop app links `t3` on", "The desktop app links `c9n` on"],
+    [`<code className="font-mono">t3</code>`, `<code className="font-mono">c9n</code>`],
+  ]);
+}
+
 function applyTargetedEdits() {
+  applyCommandRename();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
   // keep following currentColor.
   // The brand mark keeps its exact colours, like the third-party marks.
@@ -444,11 +597,122 @@ function applyTargetedEdits() {
       `NodePath.join(cacheRoot, "c9n-work", "compile-cache")`,
     ],
   ]);
-  // URL schemes stay t3code://: desktop sign-in redirects through upstream's hosted Clerk to them.
+  applySchemeEdits();
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
     [`author: "T3 Tools"`, `author: "Code Passion"`],
+    // Electron names the macOS Keychain item after the packaged name ("<name> Safe Storage").
+    // Upstream's "t3code" would share T3 Code's encryption key and prompt for it.
+    [
+      `    name: "t3code",\n    version: appVersion,`,
+      `    name: "c9n-work",\n    version: appVersion,`,
+    ],
+    [`homepage: "https://t3.codes"`, `homepage: "https://${OWN_REPOSITORY}"`],
+  ]);
+  // The app-control socket directory in /tmp. "c9n" is shorter than "t3code", so socket paths
+  // stay under the 103/107-byte limits wherever upstream's did.
+  edit("packages/shared/src/desktopAppControl.ts", [
+    ["pipe\\\\t3code-app-${stateHash}", "pipe\\\\c9n-app-${stateHash}"],
+    ["`t3code-${userKey}`", "`c9n-${userKey}`"],
+  ]);
+  edit("packages/shared/src/desktopAppControl.test.ts", [
+    ["pipe\\\\t3code-app-", "pipe\\\\c9n-app-"],
+    ["t3code-1000", "c9n-1000"],
+  ]);
+  // Release notes, crash recovery and the star prompt point at this repository.
+  edit("apps/web/src/components/desktopUpdate.logic.ts", [
+    [
+      `DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code"`,
+      `DEFAULT_DESKTOP_RELEASE_REPOSITORY = "codepassion-team/c9n-work"`,
+    ],
+  ]);
+  edit("apps/web/src/components/desktopUpdate.logic.test.ts", [
+    [`"falls back to upstream for`, `"falls back to C9N Work for`],
+    [`"https://github.com/pingdotgg/t3code/releases",`, `"https://${OWN_REPOSITORY}/releases",`],
+    [
+      `"https://github.com/pingdotgg/t3code/releases/tag/v1.2.3",`,
+      `"https://${OWN_REPOSITORY}/releases/tag/v1.2.3",`,
+    ],
+  ]);
+  edit("apps/web/src/components/GitHubStarPrompt.test.ts", [
+    [
+      `toHaveBeenCalledWith("https://github.com/pingdotgg/t3code")`,
+      `toHaveBeenCalledWith("https://${OWN_REPOSITORY}")`,
+    ],
+  ]);
+  // Product analytics go to upstream's ingest.t3.codes: off unless the user opts in
+  // (T3CODE_TELEMETRY_ENABLED=1), and the notices say so. There is no C9N Work privacy policy yet,
+  // so its link points at this repository.
+  edit("apps/server/src/telemetry/AnalyticsService.ts", [
+    [
+      `import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";`,
+      `import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";`,
+    ],
+    [
+      `const enabledByDefault = !isCiEnvironment(hostEnvironment);`,
+      `const enabledByDefault = false;`,
+    ],
+  ]);
+  edit("apps/web/src/components/onboarding/WelcomePage.tsx", [
+    [
+      `C9N Work collects pseudonymous product usage data to improve the app. To opt out, see the{" "}`,
+      `C9N Work sends no product usage data unless you turn it on. See the{" "}`,
+    ],
+  ]);
+  edit("apps/web/src/components/settings/SettingsPanels.tsx", [
+    [
+      `"How we handle your data, including the pseudonymous product usage data C9N Work collects."`,
+      `"How we handle your data. C9N Work sends no product usage data unless you turn it on."`,
+    ],
+  ]);
+  edit("apps/web/src/legalLinks.ts", [
+    [
+      `PRIVACY_POLICY_URL = "https://t3.codes/privacy-policy"`,
+      `PRIVACY_POLICY_URL = "https://${OWN_REPOSITORY}"`,
+    ],
+  ]);
+  // Caches and the terminal's TERM_PROGRAM name the app.
+  edit("apps/server/src/cliCompileCache.ts", [
+    [
+      `NodePath.join(cacheRoot, "t3code", "compile-cache")`,
+      `NodePath.join(cacheRoot, "c9n-work", "compile-cache")`,
+    ],
+  ]);
+  edit("apps/server/src/cliCompileCache.test.ts", [
+    [`/cache/t3code/compile-cache`, `/cache/c9n-work/compile-cache`],
+    [`"t3 __service-launcher [flags]"`, `"c9n __service-launcher [flags]"`],
+  ]);
+  edit("apps/server/src/cli/pair.ts", [[`() => "t3 pair")`, `() => "c9n pair")`]]);
+  edit("apps/server/src/cli/thread.ts", [[`?? "t3 thread cli"`, `?? "c9n thread cli"`]]);
+  edit("apps/server/src/cli/workflow.ts", [
+    [`|| "t3 workflow signal"`, `|| "c9n workflow signal"`],
+  ]);
+  // Upstream's npm launcher is on PATH as `t3`, not this app's `c9n`, so the root command names
+  // the runtime by path.
+  edit("apps/server/src/cli/invocation.test.ts", [
+    [
+      `env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },\n        }),\n      ).toBe('sudo env "PATH=$PATH" c9n browser setup');`,
+      `env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },\n        }),\n      ).toBe("sudo /home/theo/.t3/runtime/versions/1.0.0/t3 browser setup");`,
+    ],
+  ]);
+  edit("apps/desktop/src/app/DesktopCliCommand.test.ts", [
+    [
+      `["userdata/desktop-settings.json", "bin/t3"]`,
+      `["userdata/desktop-settings.json", "bin/c9n"]`,
+    ],
+  ]);
+  edit("apps/desktop/src/app/DesktopCliShim.test.ts", [
+    [`spawnSync("./bin/t3"`, `spawnSync("./bin/c9n"`],
+  ]);
+  edit("apps/server/src/terminal/Manager.ts", [
+    [`TERM_PROGRAM = "t3code"`, `TERM_PROGRAM = "c9n-work"`],
+  ]);
+  edit("apps/server/src/terminal/Manager.test.ts", [
+    [`TERM_PROGRAM: "t3code"`, `TERM_PROGRAM: "c9n-work"`],
+  ]);
+  edit("apps/web/src/components/GitHubStarPrompt.tsx", [
+    [`REPOSITORY = "pingdotgg/t3code"`, `REPOSITORY = "codepassion-team/c9n-work"`],
   ]);
   edit("apps/mobile/app.config.ts", [[`slug: "t3-code"`, `slug: "c9n-work"`]]);
   // Tests that pin the default data home and Electron profile.

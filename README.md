@@ -26,16 +26,19 @@ See [docs/operations/00_development.md](./docs/operations/00_development.md) for
 
 - Name, mark, and app icons are Code Passion's.
 - Data lives in `~/.c9n-work` (T3 Code uses `~/.t3`), so both apps can run on one machine without sharing a database.
-- Desktop and mobile identifiers are `co.codepassion.c9nwork*`, and the Electron profile is `c9n-work`.
-- Bug-report and in-app docs links point to this repository.
+- Desktop and mobile identifiers are `co.codepassion.c9nwork*`, the Electron profile is `c9n-work`, and the macOS Keychain item is `c9n-work Safe Storage`.
+- URL schemes are `c9n://` and `c9n-dev://`, so links never open T3 Code.
+- The desktop app installs its CLI as `c9n` (`~/.c9n-work/bin/c9n`).
+- Product analytics are off unless you set `T3CODE_TELEMETRY_ENABLED=1`.
+- Bug-report, docs, release-notes and star links point to this repository.
 
 Not changed yet:
 
-- The CLI is still called `t3`, and its installer, update, and npm packaging still follow upstream's release channel.
-- Hosted services (sign-in, C9N Connect relay, the hosted web app) still point at upstream's `*.t3.codes` endpoints. They need Code Passion infrastructure or need to be turned off before any public build.
-- URL schemes are still `t3code://` (desktop sign-in redirects to them through upstream's hosted sign-in), so links can open T3 Code when both apps are installed.
-- Release downloads and update checks still read upstream's GitHub releases.
+- Hosted sign-in and the C9N Connect relay are upstream's (`*.t3.codes`). A local build leaves them off (no `.env`); they stay off until Code Passion runs its own. Do not `cp .env.example .env`: it holds upstream's keys.
+- The CLI's installer, `c9n update`, the background service runtime and SSH hosts still download upstream's `t3` from upstream's releases, and copy about other machines still says `t3`.
+- Release downloads and update checks still read upstream's GitHub releases unless the build sets `T3CODE_DESKTOP_UPDATE_REPOSITORY` (CI on this repository sets it through `GITHUB_REPOSITORY`).
 - Internal package names (`@t3tools/*`), `T3CODE_*` environment variables, the `T3` workflow API global, and code identifiers keep upstream's names, so upstream merges stay clean.
+- There is no C9N Work privacy policy yet; the app's privacy link points to this repository.
 
 ## Syncing with upstream
 

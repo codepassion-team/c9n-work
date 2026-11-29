@@ -3195,8 +3195,8 @@
   "62450481c00d2ef3": "草稿所在环境不可用，无法整理转写内容。",
   "0674544195fcdc39": "已添加原始转写文本。",
   "c64cb58d9cecbcd2": "转写文本整理失败",
-  "296496693cdac0db": "t3 命令不可用。",
-  "efbcef7bc9bbda01": "无法加载 t3 命令状态。",
+  "c48b350d87a5bf1d": "The c9n command is unavailable.",
+  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
   "1bf6910332426e62": "桌面网络访问不可用。",
   "453d2f1825d6e763": "无法加载桌面服务器开放状态。",
   "2f388f3d76869c03": "无法加载桌面应用公布的端点。",
@@ -6416,15 +6416,15 @@
   ],
   "216ab7514aea1d61": "不使用智能体直接开始",
   "501ce2d99da8bfd1": "设置一个智能体即可开始。",
-  "8bc2717fb1e603e8": [
-    "C9N Work 会收集假名化产品使用数据以改进应用。如需退出，请参阅",
+  "cc4b13d032843113": [
+    "C9N Work sends no product usage data unless you turn it on. See the",
     " ",
     {
       "t": "a",
       "i": 1,
-      "c": "隐私政策"
+      "c": "privacy policy"
     },
-    "。"
+    "."
   ],
   "b33f35083757b42c": [
     "请参阅",
@@ -6503,37 +6503,37 @@
     "。"
   ],
   "9d9b9624c7bd95df": "其他文件夹",
-  "1eb8f3d4695033fb": [
-    "已添加到 ",
+  "6962675c2fbd2412": [
+    "Added to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    "。打开新终端即可使用",
+    ". Open a new terminal to use",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n"
     },
-    "。"
+    "."
   ],
-  "ad72bb102aa39c31": [
-    "在任意终端中使用 ",
+  "ac40ed9830c07799": [
+    "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n"
     },
-    "。会向",
+    " from any terminal. Adds one line to",
     " ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " 添加一行。"
+    "."
   ],
   "f5d986fad54b4670": "添加到 PATH",
   "7f5a37821edc1814": "已允许",
@@ -8121,17 +8121,17 @@
       "v": "v"
     }
   ],
-  "d0e747ae0c4f68a5": "无法安装 t3",
-  "ba3ac338f36cba74": "无法移除 t3",
-  "9c942b53b58119b8": "无法将 t3 添加到 PATH",
-  "826de011dcf852df": "在新终端中，位于 {path} 的另一个 t3 会优先运行。请将其移除以使用 C9N Work 的版本。",
-  "218c5ae6e18801c7": "在任意终端通过 `t3` 运行 C9N Work 的 CLI。",
+  "0977a913ecd277df": "Could not install c9n",
+  "eb200902b31d8e57": "Could not remove c9n",
+  "298e0d192556ec33": "Could not add c9n to PATH",
+  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
   "4f6e93011ef2da6f": "已安装在 {path}。打开新终端即可使用。",
   "371ca438cf467125": "已安装在 {path}，并已在 {file} 中添加到 PATH。打开新终端即可使用。",
   "fd3eece9d1a7ea38": "已安装在 {path}，但它尚未在你的 PATH 中。",
-  "5fff98fa978bd008": "已安装在 {path}，但它尚未在你的 PATH 中。请将其所在文件夹添加到 PATH 以运行 `t3`。",
-  "dc06294dd4078b00": "移除",
-  "b707d919dbf0222a": "安装",
+  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+  "67032064fd0f9cf1": "移除",
+  "21ef1d13d1bcbaf5": "安装",
   "9a284b5893dc04a2": "OpenRouter 模型",
   "c8361c16c47d5fb5": "搜索转写模型",
   "d72eccdd92d4f989": "无法保存此更改，请检查连接后重试。",
@@ -10516,7 +10516,7 @@
   "c424bee294b9f778": "此环境由 {organization} 管理，部分设置和功能遵循其策略。",
   "82d9538af590f58c": "查看你的智能体、导入项目并设置手机。",
   "6a48fd0a37e725a1": "法律信息",
-  "035b15b09c8196b1": "我们如何处理你的数据，包括 C9N Work 收集的假名化产品使用数据。",
+  "20673df4f9663718": "How we handle your data. C9N Work sends no product usage data unless you turn it on.",
   "e741b1ab9396053a": "我们如何处理你的数据。{telemetryOff}",
   "d1210fa298195f90": "C9N Work 使用的依赖项、素材和可选工具的声明。",
   "e39a57514be028e9": "查看",
@@ -12239,7 +12239,7 @@
   "0c5fc3b5e41e1956": "生成 会话标题 提示词 自定义 风格 命名 重命名 重新生成",
   "a83570bcb45d8fa1": "关于 检查更新 下载 安装 升级 发布",
   "d65bdf6748801734": "发布渠道 稳定版 latest nightly 预发布",
-  "0767c794edea8f03": "t3 命令",
+  "869c980e4458a304": "c9n command",
   "46dd4dc08c1e552f": "cli 终端 shell 路径 安装 命令行",
   "86479042bae0e2db": "移动应用",
   "dc2a999ca67ccf31": "手机 平板 iPhone iPad iOS Android App Store Google Play 二维码 QR",
