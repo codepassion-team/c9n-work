@@ -547,6 +547,39 @@ const RUNNER_LABELS = [
   [/\bblacksmith-\d+vcpu-windows-2025\b/g, "windows-2025"],
 ];
 
+// pull_request_target / workflow_run workflows that hold signing, Expo and Cloudflare secrets.
+// Upstream gates them on labels; here they only ever run in upstream's repository, like
+// release.yml already does, until Code Passion audits them and adds its own secrets.
+const UPSTREAM_ONLY_WORKFLOWS = [
+  ".github/workflows/desktop-macos-preview-publish.yml",
+  ".github/workflows/mobile-eas-preview-fork.yml",
+  ".github/workflows/relay-preview-cleanup.yml",
+];
+const UPSTREAM_ONLY = "github.repository == 'pingdotgg/t3code'";
+
+function guardUpstreamOnlyWorkflows() {
+  for (const file of UPSTREAM_ONLY_WORKFLOWS) {
+    const lines = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8").split("\n");
+    const out = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const folded = /^    if: >-$/.test(line);
+      const single = /^    if: (.+)$/.exec(line);
+      if (folded) {
+        out.push(line);
+        // Every folded job condition in these files is a top-level && chain.
+        if (!(lines[index + 1] ?? "").includes(UPSTREAM_ONLY))
+          out.push(`      ${UPSTREAM_ONLY} &&`);
+      } else if (single && !single[1].includes(UPSTREAM_ONLY)) {
+        out.push(`    if: ${UPSTREAM_ONLY} && (${single[1]})`);
+      } else {
+        out.push(line);
+      }
+    }
+    write(file, out.join("\n"));
+  }
+}
+
 function applyRunnerEdits() {
   for (const file of trackedFiles()) {
     if (!/^\.github\/(workflows|actions)\/.*\.ya?ml$/.test(file)) continue;
@@ -561,6 +594,7 @@ function applyRunnerEdits() {
 function applyTargetedEdits() {
   applyCommandRename();
   applyRunnerEdits();
+  guardUpstreamOnlyWorkflows();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
   // keep following currentColor.
   // The brand mark keeps its exact colours, like the third-party marks.
