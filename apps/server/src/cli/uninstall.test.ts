@@ -118,16 +118,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall com
       installedBaseDir: "/home/me/.t3",
       otherFromRead: 2,
       removed: [],
-      output: "Left the background service: it now serves another T3 home.",
+      output: "Left the background service: it now serves another C9N Work home.",
     },
     {
-      // A unit that names no home T3 Code can read, such as a quoted Environment= line.
+      // A unit that names no home C9N Work can read, such as a quoted Environment= line.
       label: "names a service whose home it cannot read instead of saying nothing is installed",
       installedBaseDir: undefined,
       otherFromRead: Infinity,
       removed: [],
       output:
-        "A T3 Code service definition was found, but its T3 home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/t3code.service.",
+        "A C9N Work service definition was found, but its C9N Work home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/t3code.service.",
     },
   ])("$label", (input) =>
     Effect.gen(function* () {

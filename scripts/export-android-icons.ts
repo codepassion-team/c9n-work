@@ -15,7 +15,7 @@ type IconVariant = "dev" | "nightly" | "prod";
 
 const ADAPTIVE_CANVAS = 432;
 const SPLASH_CANVAS = 1152;
-const TEXT = { x: 15.53, y: 37, width: 94.5, height: 57 };
+const TEXT = { x: 24, y: 24, width: 80, height: 80 };
 const WORDMARK_FRACTION = 0.48;
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
@@ -88,10 +88,12 @@ const renderForeground = Effect.fn("androidIcons.renderForeground")(function* (
   size: number,
 ) {
   const text = yield* readLayerSource(repositoryRoot, "prod", "text.svg");
-  const paths = text.match(/<path[^>]*\/>/g) ?? [];
+  const defs = text.match(/<defs>[\s\S]*?<\/defs>/)?.[0] ?? "";
+  const body =
+    text.match(/<g [^>]*>[\s\S]*<\/g>/)?.[0] ?? (text.match(/<path[^>]*\/>/g) ?? []).join("");
   return yield* rasterize(
     "foreground",
-    canvasSvg(size, `<g transform="${wordmarkTransform(size)}">${paths.join("")}</g>`),
+    canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),
     size,
   );
 });

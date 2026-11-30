@@ -45,7 +45,7 @@ const TOOL_INPUT_CAP = 1_000;
 const MAX_MESSAGE_FILES = 256;
 const MAX_DETACHED_CHILDREN = 64;
 
-/** T3's title for a batch whose launch text it never saw. */
+/** C9N Work's title for a batch whose launch text it never saw. */
 export const ANTIGRAVITY_SUBAGENT_BATCH_TITLE = "Antigravity subagent batch";
 
 interface AntigravityChildLaunch {
@@ -342,7 +342,7 @@ function findInvokeRecord(
     // An unreadable record could be an identical launch, so uniqueness is unproven.
     if (record === undefined) return undefined;
     if (record.toolCallId !== undefined && claimed.has(record.toolCallId)) continue;
-    // T3 stored the launch from the bounded tool payload, so bound the record the same way.
+    // C9N Work stored the launch from the bounded tool payload, so bound the record the same way.
     const described = describeAntigravitySubagentLaunches(
       record.launches.map((launch) => ({
         role: boundAntigravityToolText(launch.role),

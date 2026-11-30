@@ -84,7 +84,7 @@ const make = Effect.gen(function* () {
     unreadInstanceIds,
     windowStartMs,
   }) {
-    // No allowed instance means nothing to count, not even T3's own Antigravity profiles.
+    // No allowed instance means nothing to count, not even C9N Work's own Antigravity profiles.
     if (instances.length === 0) return [];
     const roots: Array<string> = [];
     for (const instance of instances) roots.push(...(yield* dataRoots(instance.environment)));

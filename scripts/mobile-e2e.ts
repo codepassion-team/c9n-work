@@ -220,7 +220,7 @@ async function main() {
         "start",
         "--dev-client",
         "--scheme",
-        "t3code-dev",
+        "c9n-dev",
         "--lan",
         "--port",
         String(metroPort),
