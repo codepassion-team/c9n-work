@@ -174,11 +174,14 @@ function write(file, content) {
 
 // Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
 // The "already applied" test ignores whitespace: vp fmt may reflow an edit after it lands.
+// An insertion keeps `from` inside `to`, so `from` stays findable; it counts as applied once
+// `to` is there, or every run would insert it again.
 const squash = (text) => text.replace(/\s+/g, "");
 function edit(file, edits) {
   let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
   for (const [from, to] of edits) {
-    if (!text.includes(from) && squash(text).includes(squash(to))) continue;
+    const applied = squash(text).includes(squash(to));
+    if (applied && (!text.includes(from) || to.includes(from))) continue;
     if (!text.includes(from)) throw new Error(`${file}: expected to find ${JSON.stringify(from)}`);
     text = text.split(from).join(to);
   }
@@ -699,9 +702,10 @@ function applyTargetedEdits() {
       `toHaveBeenCalledWith("https://${OWN_REPOSITORY}")`,
     ],
   ]);
-  // Product analytics go to upstream's ingest.t3.codes: off unless the user opts in
-  // (T3CODE_TELEMETRY_ENABLED=1), and the notices say so. There is no C9N Work privacy policy yet,
-  // so its link points at this repository.
+  // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
+  // only to an ingest host and key the user sets. Upstream's defaults (ingest.t3.codes and its
+  // project key) are gone, so an opt-in never reaches T3. There is no C9N Work privacy policy
+  // yet, so its link points at this repository.
   edit("apps/server/src/telemetry/AnalyticsService.ts", [
     [
       `import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";`,
@@ -710,6 +714,46 @@ function applyTargetedEdits() {
     [
       `const enabledByDefault = !isCiEnvironment(hostEnvironment);`,
       `const enabledByDefault = false;`,
+    ],
+    [
+      `Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m")`,
+      `Config.withDefault("")`,
+    ],
+    [`Config.withDefault("https://ingest.t3.codes")`, `Config.withDefault("")`],
+    [
+      `if (!enabledAtStartup || !policyAllows || isDoNotTrackSet(hostEnvironment))`,
+      `if (\n      !enabledAtStartup ||\n      !policyAllows ||\n      isDoNotTrackSet(hostEnvironment) ||\n      telemetryConfig.ingestHost.trim() === "" ||\n      telemetryConfig.ingestKey.trim() === ""\n    )`,
+    ],
+  ]);
+  edit("apps/server/src/telemetry/AnalyticsService.test.ts", [
+    [
+      "  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {",
+      "  telemetryEnv: {\n    readonly T3CODE_TELEMETRY_ENABLED?: boolean;\n    readonly T3CODE_TELEMETRY_KEY?: string;\n    readonly T3CODE_TELEMETRY_HOST?: string;\n  } = {",
+    ],
+    [
+      `          ...telemetryEnv,\n          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n        }),`,
+      `          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n          ...telemetryEnv,\n        }),`,
+    ],
+    [
+      `  it.effect("drops a batch the endpoint rejects without sending it again", () =>`,
+      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("drops a batch the endpoint rejects without sending it again", () =>`,
+    ],
+  ]);
+  // C9N Connect (sign-in through Clerk, the relay) runs on upstream's servers. Without a Clerk
+  // key and relay URL the app hides it (hasCloudPublicConfig), so the example ships none, and
+  // preview release builds that read this file fail instead of shipping T3's endpoints.
+  edit(".env.example", [
+    [
+      "# `cp .env.example .env` enables C9N Connect against the production deployment.\n# These are the same public identifiers baked into official release builds, not\n# secrets. Remove or comment them out to build with cloud features disabled.",
+      "# C9N Connect is off: it needs a Clerk instance and relay that Code Passion runs.\n# Until then, leave these empty. Never point them at upstream's servers\n# (clerk.t3.codes, relay.t3.codes): a C9N Work build would sign in and relay through them.",
+    ],
+    [
+      "# Production Clerk instance. To use your own, get these from the Clerk Dashboard\n# under API keys, JWT templates, and OAuth applications.\nT3CODE_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsudDMuY29kZXMk\nT3CODE_CLERK_JWT_TEMPLATE=t3-relay\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=hzxSgY2cH10sDU2r",
+      "# Our Clerk instance, from the Clerk Dashboard under API keys, JWT templates, and\n# OAuth applications.\nT3CODE_CLERK_PUBLISHABLE_KEY=\nT3CODE_CLERK_JWT_TEMPLATE=\nT3CODE_CLERK_CLI_OAUTH_CLIENT_ID=",
+    ],
+    [
+      "# Production relay. For a self-hosted relay, `infra/relay` deploys update it\n# automatically.\nT3CODE_RELAY_URL=https://relay.t3.codes",
+      "# Our relay. `infra/relay` deploys update it automatically.\nT3CODE_RELAY_URL=",
     ],
   ]);
   edit("apps/web/src/components/onboarding/WelcomePage.tsx", [
@@ -953,6 +997,14 @@ function check() {
   }
   if (leftovers.length > 0) {
     console.error(`T3 branding left in ${leftovers.length} files:\n${leftovers.join("\n")}`);
+    process.exit(1);
+  }
+  // The .env.example edits match exact lines; a new upstream setting would slip past them.
+  const upstreamSettings = (readText(".env.example") ?? "")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#") && /t3\.codes/.test(line));
+  if (upstreamSettings.length > 0) {
+    console.error(`.env.example points at upstream's servers:\n${upstreamSettings.join("\n")}`);
     process.exit(1);
   }
   console.log("no rebrandable T3 branding left");
