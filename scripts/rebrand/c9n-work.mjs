@@ -492,11 +492,9 @@ function applySchemeEdits() {
   }
 }
 
-// The desktop app's own CLI command is `c9n-work`. `c9n` belongs to the team CLI
-// (codepassion-team/cli), which runs this one as `c9n work <args>`. The npm package, release
-// archives, the background service runtime and SSH hosts still come from upstream and stay `t3`,
-// so only the command the desktop app installs, its detection, its help name and the copy about it
-// change.
+// `c9n` belongs to the team CLI (codepassion-team/cli), which runs this as `c9n work <args>`.
+// Only the command the desktop app installs, its detection, help name and copy change; the npm
+// package, release archives, service runtime and SSH hosts still come from upstream as `t3`.
 const CLI = "c9n-work";
 // `t3`, and the Windows `t3.cmd` / `t3.exe` launchers.
 const COMMAND_TOKEN = /(?<![\w@./-])t3(?=\.(?:cmd|exe)\b|(?![\w.-]))/g;
