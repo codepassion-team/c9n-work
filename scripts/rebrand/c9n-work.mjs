@@ -677,6 +677,13 @@ function applyTargetedEdits() {
   edit("vite.config.ts", [
     [`    testTimeout: 60_000,\n    allowOnly`, `    testTimeout: 240_000,\n    allowOnly`],
   ]);
+  // Same runners: threadRequests.test.ts's megabyte case takes 0.65 s here, over 5 s there.
+  edit("packages/client-runtime/vite.config.ts", [
+    [
+      `    environment: "node",\n    include: ["src/**/*.test.ts"],`,
+      `    environment: "node",\n    include: ["src/**/*.test.ts"],\n    testTimeout: 30_000,`,
+    ],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
