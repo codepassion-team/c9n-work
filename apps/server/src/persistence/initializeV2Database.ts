@@ -33,7 +33,10 @@ const { workerData } = require("node:worker_threads");
 const { DatabaseSync } = require("node:sqlite");
 const database = new DatabaseSync(workerData.sourcePath, { readOnly: true });
 try {
-  database.exec("PRAGMA auto_vacuum = INCREMENTAL");
+  // Setting the mode a source already has is still a write, which a read-only connection refuses.
+  if (database.prepare("PRAGMA auto_vacuum").get().auto_vacuum !== 2) {
+    database.exec("PRAGMA auto_vacuum = INCREMENTAL");
+  }
   database.prepare("VACUUM INTO ?").run(workerData.snapshotPath);
 } finally {
   database.close();
@@ -58,17 +61,24 @@ const removeAbandonedCopies = Effect.fn("removeAbandonedCopies")(function* (dire
 });
 
 /** Its copied legacy tables remain the source for lazy transcript import. */
+/**
+ * Returns the database it imported from, if any. `fallbackSourcePath` seeds a new database when
+ * there is no V1 database beside it.
+ */
 export const initializeV2Database = Effect.fn("initializeV2Database")(function* (
   destinationPath: string,
+  fallbackSourcePath?: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const directory = path.dirname(destinationPath);
-  const sourcePath = path.join(directory, "state.sqlite");
+  const v1SourcePath = path.join(directory, "state.sqlite");
   yield* removeAbandonedCopies(directory).pipe(Effect.ignore({ log: true }));
+  if (yield* fs.exists(destinationPath)) return undefined;
+  const sourcePath = (yield* fs.exists(v1SourcePath)) ? v1SourcePath : fallbackSourcePath;
+  if (sourcePath === undefined || !(yield* fs.exists(sourcePath))) return undefined;
+  yield* fs.makeDirectory(directory, { recursive: true });
   yield* Effect.gen(function* () {
-    if (yield* fs.exists(destinationPath)) return;
-    if (!(yield* fs.exists(sourcePath))) return;
     const temporaryDirectory = yield* fs.makeTempDirectoryScoped({
       directory,
       prefix: `.v2-import-${process.pid}-`,
@@ -103,4 +113,5 @@ export const initializeV2Database = Effect.fn("initializeV2Database")(function* 
         : new V2DatabaseImportError({ sourcePath, destinationPath, cause }),
     ),
   );
+  return sourcePath;
 });
