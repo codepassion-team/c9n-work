@@ -1,0 +1,94 @@
+# Builds the unsigned C9N Work Windows installer (NSIS .exe) on a GitHub-hosted Windows runner.
+# The macOS .dmg is built locally (vp run dist:desktop:dmg:arm64); the Windows build needs the
+# Rust resource monitor compiled for MSVC, which a Windows runner does natively.
+#
+#   gh workflow run c9n-windows-installer.yml --ref <branch> -f release_tag=<tag>
+#
+# With a release tag it attaches the installer and its checksum to that GitHub release;
+# a pull_request run attaches to RELEASE_TAG below (same-repo branches only).
+name: C9N Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to attach the installer to (empty: artifact only)"
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/c9n-windows-installer.yml
+
+permissions:
+  contents: write
+
+env:
+  # The release this branch's pull_request builds attach to.
+  RELEASE_TAG: c9n-work-v0.1.13-beta.2
+
+concurrency:
+  group: c9n-windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Windows x64 installer
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install
+        run: vp install
+
+      - name: Build installer
+        env:
+          T3CODE_DESKTOP_KEEP_STAGE: "true"
+        run: vp run dist:desktop:win:x64
+
+      # Upstream caps the packaged file count; show what is in the package when a build fails.
+      - name: List packaged files
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem $env:TEMP -Directory -Filter 't3code-desktop-win-stage-*' |
+            ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'app/dist') -Recurse -File -Filter * |
+              Where-Object { $_.FullName -match '-unpacked' } |
+              ForEach-Object { $_.FullName.Substring($_.FullName.IndexOf('-unpacked') + 10) } }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c9n-work-windows-x64
+          path: |
+            release/*.exe
+            release/*.exe.blockmap
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to release
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
+          (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || env.RELEASE_TAG }}
+        run: |
+          cd release
+          for f in *.exe; do sha256sum "$f" > "$f.sha256"; done
+          gh release upload "$TAG" *.exe *.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"
