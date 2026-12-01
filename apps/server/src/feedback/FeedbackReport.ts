@@ -13,7 +13,7 @@ export const FEEDBACK_TRACE_TURNS = 5;
 const reportFields = {
   kind: AgentFeedbackKind,
   subject: Schema.String.annotate({
-    description: "C9N Work tool name, `c9n` command, or `general`.",
+    description: "C9N Work tool name, `c9n-work` command, or `general`.",
   }),
   expected: FeedbackText,
   actual: FeedbackText,
@@ -83,7 +83,7 @@ export type FeedbackSource = "mcp" | "cli";
 
 // Requested reports count when their card is shown, unprompted ones when stored.
 export const MAX_REPORTS_PER_TURN = 3;
-// Reports from no turn, such as `c9n feedback`, have no turn to count in.
+// Reports from no turn, such as `c9n-work feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
@@ -122,98 +122,98 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
   }
 }
 
-/** The MCP client label `c9n feedback` signs in with, so its reports count as `cli`. */
-export const FEEDBACK_CLI_CLIENT_LABEL = "c9n feedback cli";
+/** The MCP client label `c9n-work feedback` signs in with, so its reports count as `cli`. */
+export const FEEDBACK_CLI_CLIENT_LABEL = "c9n-work feedback cli";
 
-/** Listed `c9n` command paths a report may name. A CLI test keeps this in step with binCli. */
+/** Listed `c9n-work` command paths a report may name. A CLI test keeps this in step with binCli. */
 export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
-  "c9n",
-  "c9n help",
-  "c9n serve",
-  "c9n app",
-  "c9n pair",
-  "c9n auth",
-  "c9n auth connect-device",
-  "c9n auth connect-device approve",
-  "c9n auth connect-device list",
-  "c9n auth connect-device revoke",
-  "c9n auth pairing",
-  "c9n auth pairing create",
-  "c9n auth pairing list",
-  "c9n auth pairing revoke",
-  "c9n auth session",
-  "c9n auth session issue",
-  "c9n auth session list",
-  "c9n auth session revoke",
-  "c9n environment",
-  "c9n environment link",
-  "c9n environment list",
-  "c9n environment unlink",
-  "c9n browser",
-  "c9n browser setup",
-  "c9n project",
-  "c9n project add",
-  "c9n project remove",
-  "c9n project rename",
-  "c9n thread",
-  "c9n thread list",
-  "c9n thread start",
-  "c9n thread send",
-  "c9n thread show",
-  "c9n feedback",
-  "c9n feedback list",
-  "c9n workflow",
-  "c9n workflow start",
-  "c9n workflow list",
-  "c9n workflow show",
-  "c9n workflow resume",
-  "c9n workflow cancel",
-  "c9n workflow signal",
-  "c9n workflow withdraw",
-  "c9n workflow questions",
-  "c9n workflow hooks",
-  "c9n workflow store",
-  "c9n workflow store list",
-  "c9n workflow store set",
-  "c9n workflow store delete",
-  "c9n up",
-  "c9n status",
-  "c9n service",
-  "c9n service install",
-  "c9n service restart",
-  "c9n service uninstall",
-  "c9n service status",
-  "c9n service protect",
-  "c9n update",
-  "c9n install",
-  "c9n uninstall",
-  "c9n theme",
-  "c9n theme set",
-  "c9n theme clear",
-  "c9n theme show",
-  "c9n trace",
-  "c9n trace summary",
-  "c9n doctor",
-  "c9n policy",
-  "c9n policy show",
-  "c9n policy check",
-  "c9n policy templates",
-  "c9n policy settings",
-  "c9n triage",
-  "c9n connect",
-  "c9n connect link",
-  "c9n connect login",
-  "c9n connect logout",
-  "c9n connect publish",
-  "c9n connect status",
-  "c9n connect unlink",
+  "c9n-work",
+  "c9n-work help",
+  "c9n-work serve",
+  "c9n-work app",
+  "c9n-work pair",
+  "c9n-work auth",
+  "c9n-work auth connect-device",
+  "c9n-work auth connect-device approve",
+  "c9n-work auth connect-device list",
+  "c9n-work auth connect-device revoke",
+  "c9n-work auth pairing",
+  "c9n-work auth pairing create",
+  "c9n-work auth pairing list",
+  "c9n-work auth pairing revoke",
+  "c9n-work auth session",
+  "c9n-work auth session issue",
+  "c9n-work auth session list",
+  "c9n-work auth session revoke",
+  "c9n-work environment",
+  "c9n-work environment link",
+  "c9n-work environment list",
+  "c9n-work environment unlink",
+  "c9n-work browser",
+  "c9n-work browser setup",
+  "c9n-work project",
+  "c9n-work project add",
+  "c9n-work project remove",
+  "c9n-work project rename",
+  "c9n-work thread",
+  "c9n-work thread list",
+  "c9n-work thread start",
+  "c9n-work thread send",
+  "c9n-work thread show",
+  "c9n-work feedback",
+  "c9n-work feedback list",
+  "c9n-work workflow",
+  "c9n-work workflow start",
+  "c9n-work workflow list",
+  "c9n-work workflow show",
+  "c9n-work workflow resume",
+  "c9n-work workflow cancel",
+  "c9n-work workflow signal",
+  "c9n-work workflow withdraw",
+  "c9n-work workflow questions",
+  "c9n-work workflow hooks",
+  "c9n-work workflow store",
+  "c9n-work workflow store list",
+  "c9n-work workflow store set",
+  "c9n-work workflow store delete",
+  "c9n-work up",
+  "c9n-work status",
+  "c9n-work service",
+  "c9n-work service install",
+  "c9n-work service restart",
+  "c9n-work service uninstall",
+  "c9n-work service status",
+  "c9n-work service protect",
+  "c9n-work update",
+  "c9n-work install",
+  "c9n-work uninstall",
+  "c9n-work theme",
+  "c9n-work theme set",
+  "c9n-work theme clear",
+  "c9n-work theme show",
+  "c9n-work trace",
+  "c9n-work trace summary",
+  "c9n-work doctor",
+  "c9n-work policy",
+  "c9n-work policy show",
+  "c9n-work policy check",
+  "c9n-work policy templates",
+  "c9n-work policy settings",
+  "c9n-work triage",
+  "c9n-work connect",
+  "c9n-work connect link",
+  "c9n-work connect login",
+  "c9n-work connect logout",
+  "c9n-work connect publish",
+  "c9n-work connect status",
+  "c9n-work connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
 export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact C9N Work tool name, the c9n command, or `general`.";
+  "Set subject to the exact C9N Work tool name, the c9n-work command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for C9N Work tools it keeps out of Code Mode.
@@ -230,7 +230,7 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no C9N Work tool, `c9n` command, or `general`. */
+/** The stored subject, or undefined when the value names no C9N Work tool, `c9n-work` command, or `general`. */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
   if (subject === "general" || T3_CLI_COMMANDS.includes(subject)) return subject;

@@ -15,12 +15,12 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 const FAILURE_TITLES = {
-  install: msg("Could not install c9n"),
-  uninstall: msg("Could not remove c9n"),
-  addToPath: msg("Could not add c9n to PATH"),
+  install: msg("Could not install c9n-work"),
+  uninstall: msg("Could not remove c9n-work"),
+  addToPath: msg("Could not add c9n-work to PATH"),
 } as const;
 
-/** The desktop `c9n` command's state, and its actions with a toast on failure. */
+/** The desktop `c9n-work` command's state, and its actions with a toast on failure. */
 export function useDesktopCliCommand() {
   const bridge = getDesktopCliCommandBridge();
   const query = useEnvironmentQuery(bridge ? desktopCliCommandStateAtom : null);
@@ -62,12 +62,15 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg("Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.", {
-          path: state.shadowedBy,
-        }),
+        msg(
+          "Another c9n-work at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+          {
+            path: state.shadowedBy,
+          },
+        ),
       )
     : !installed
-      ? resolve(msg("Run C9N Work's CLI as `c9n` from any terminal."))
+      ? resolve(msg("Run C9N Work's CLI as `c9n-work` from any terminal."))
       : state.onPath
         ? resolve(
             msg("Installed at {path}. Open a new terminal to use it.", {
@@ -89,7 +92,7 @@ export function CliCommandSettingsRow() {
               )
             : resolve(
                 msg(
-                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
+                  "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n-work`.",
                   { path: state.installedPath },
                 ),
               );
@@ -112,8 +115,8 @@ export function CliCommandSettingsRow() {
             onClick={() => run(installed ? "uninstall" : "install")}
           >
             {installed
-              ? resolve(msg("Remove", { $context: "verb, uninstalls the c9n command" }))
-              : resolve(msg("Install", { $context: "verb, installs the c9n command" }))}
+              ? resolve(msg("Remove", { $context: "verb, uninstalls the c9n-work command" }))
+              : resolve(msg("Install", { $context: "verb, installs the c9n-work command" }))}
           </Button>
         </div>
       }
