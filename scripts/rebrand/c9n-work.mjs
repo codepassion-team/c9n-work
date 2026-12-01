@@ -666,6 +666,11 @@ function applyTargetedEdits() {
     ],
   ]);
   applySchemeEdits();
+  // Upstream builds Windows on Linux, where the server compile cache (about 40 files) cannot be
+  // generated. We build on a Windows runner, which ships the cache, so the payload cap grows by it.
+  edit("scripts/build-desktop-artifact.ts", [
+    [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
