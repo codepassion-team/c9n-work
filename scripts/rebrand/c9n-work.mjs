@@ -281,6 +281,10 @@ const DEV_ANNOTATIONS = `<svg width="128" height="128" viewBox="0 0 128 128" fil
 function writeBrandMarks() {
   write("README.md", NodeFS.readFileSync(NodePath.join(BRAND_DIR, "README.md"), "utf8"));
   write(
+    "CONTRIBUTING.md",
+    NodeFS.readFileSync(NodePath.join(BRAND_DIR, "CONTRIBUTING.md"), "utf8"),
+  );
+  write(
     "apps/web/src/components/T3Wordmark.tsx",
     `import { useId, type SVGProps } from "react";
 
