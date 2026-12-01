@@ -44,7 +44,19 @@ jobs:
         run: vp install
 
       - name: Build installer
+        env:
+          T3CODE_DESKTOP_KEEP_STAGE: "true"
         run: vp run dist:desktop:win:x64
+
+      # Upstream caps the packaged file count; show what is in the package when a build fails.
+      - name: List packaged files
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem $env:TEMP -Directory -Filter 't3code-desktop-win-stage-*' |
+            ForEach-Object { Get-ChildItem (Join-Path $_.FullName 'app/dist') -Recurse -File -Filter * |
+              Where-Object { $_.FullName -match '-unpacked' } |
+              ForEach-Object { $_.FullName.Substring($_.FullName.IndexOf('-unpacked') + 10) } }
 
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
