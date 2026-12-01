@@ -2,18 +2,29 @@
 # The macOS .dmg is built locally (vp run dist:desktop:dmg:arm64); the Windows build needs the
 # Rust resource monitor compiled for MSVC, which a Windows runner does natively.
 #
-#   gh workflow run c9n-windows-installer.yml --ref <branch>
-#   gh run download <run-id> -n c9n-work-windows-x64
+#   gh workflow run c9n-windows-installer.yml --ref <branch> -f release_tag=<tag>
+#
+# With a release tag it attaches the installer and its checksum to that GitHub release;
+# a pull_request run attaches to RELEASE_TAG below (same-repo branches only).
 name: C9N Windows installer
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to attach the installer to (empty: artifact only)"
+        type: string
+        default: ""
   pull_request:
     paths:
       - .github/workflows/c9n-windows-installer.yml
 
 permissions:
-  contents: read
+  contents: write
+
+env:
+  # The release this branch's pull_request builds attach to.
+  RELEASE_TAG: c9n-work-v0.1.13-beta.2
 
 concurrency:
   group: c9n-windows-installer-${{ github.ref }}
@@ -67,3 +78,17 @@ jobs:
             release/*.exe.blockmap
           if-no-files-found: error
           retention-days: 14
+
+      - name: Attach to release
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.release_tag != '') ||
+          (github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name == github.repository)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || env.RELEASE_TAG }}
+        run: |
+          cd release
+          for f in *.exe; do sha256sum "$f" > "$f.sha256"; done
+          gh release upload "$TAG" *.exe *.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"
