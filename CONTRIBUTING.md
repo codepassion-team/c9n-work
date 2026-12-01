@@ -60,7 +60,26 @@ Every release needs a new version. Installed apps check the release marked **Lat
 3. **Windows**: set `RELEASE_TAG` in `.github/workflows/c9n-windows-installer.yml` and open a PR with it. Its run builds the `.exe` with the same version and attaches the `.exe`, its blockmap, `latest.yml` and the checksum.
 4. Install a build on a real machine and open it once, then mark the release **Latest**.
 
-Neither build is signed yet: macOS needs an Apple Developer certificate and Windows needs a code-signing certificate. Until then users confirm the first launch by hand.
+**Signed and notarized macOS builds** open without the "Apple could not verify" warning. Without the Apple credentials below, `release-mac.sh` and the release workflow still build an unsigned DMG. The signing secrets are listed in [`scripts/rebrand/README.md`](scripts/rebrand/README.md#signing-the-mac-build).
+
+One-time setup on the release Mac:
+
+1. Install a **Developer ID Application** certificate in the login keychain (Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application). Only the team's Account Holder can create one. Check it with `security find-identity -v -p codesigning`.
+2. Store notarization credentials in the keychain. Use an app-specific password from [account.apple.com](https://account.apple.com):
+   ```bash
+   xcrun notarytool store-credentials c9n-work-notary --apple-id <apple-id> --team-id <TEAMID>
+   ```
+
+Then build with signing on. electron-builder signs with the Developer ID, notarizes, and staples the ticket:
+
+```bash
+T3CODE_DESKTOP_SIGNED=true APPLE_KEYCHAIN=~/Library/Keychains/login.keychain-db \
+  APPLE_KEYCHAIN_PROFILE=c9n-work-notary vp run dist:desktop:dmg:arm64
+```
+
+To check the result, run `codesign -dv --verbose=4` on the app (it names the Code Passion Developer ID), then open the `.dmg` and run `spctl -a -vv "/Volumes/<volume>/C9N Work (Beta).app"`. It should report `source=Notarized Developer ID`.
+
+Windows builds are not signed yet. That needs a code-signing certificate, so until then Windows users confirm the first launch by hand.
 
 ## Security
 
