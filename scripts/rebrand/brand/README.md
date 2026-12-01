@@ -31,7 +31,7 @@ There is no auto-update yet. Download each new release by hand.
 - On first launch, C9N Work copies your T3 Code projects, threads, history and attachments from `~/.t3` (`%USERPROFILE%\.t3` on Windows). T3 Code itself is only read, so both apps can stay installed.
 - This only happens when C9N Work has no data yet. If you already opened C9N Work, it keeps its own data.
 - Connected accounts (for example GitHub sign-in) are not copied. Sign in again in Settings.
-- The CLI is `c9n-work` (it was `t3`). Install it from **Settings → c9n-work command**. With the team CLI ([codepassion-team/cli](https://github.com/codepassion-team/cli)) you can also run it as `c9n work <command>`.
+- The CLI (it was `t3`) runs through the team CLI ([codepassion-team/cli](https://github.com/codepassion-team/cli)) as `c9n work <command>`, with nothing else to install. To run it on its own as `c9n-work`, install it from **Settings → c9n-work command**.
 
 ## How it differs from T3 Code
 
