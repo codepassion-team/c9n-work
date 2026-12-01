@@ -129,7 +129,7 @@ export default defineConfig({
     env: { VP_REMOTE_CACHE: "off", VP_REMOTE_CACHE_URL: "" },
     exclude: TEST_EXCLUDE,
     hookTimeout: 60_000,
-    testTimeout: 60_000,
+    testTimeout: 240_000,
     allowOnly: !process.env.CI,
     // Flaky tests are fixed, not retried.
     retry: 0,

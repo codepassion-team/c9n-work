@@ -671,6 +671,12 @@ function applyTargetedEdits() {
   edit("scripts/build-desktop-artifact.ts", [
     [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
   ]);
+  // Upstream's CI runs on Blacksmith machines; ours on GitHub's ubuntu-24.04 (see RUNNER_LABELS),
+  // where scripts/knip-check.test.ts (four real Knip runs) took 79 s under the parallel suite and
+  // 7.6 s alone. Per-test timeouts are linted out upstream, so the root project ceiling grows.
+  edit("vite.config.ts", [
+    [`    testTimeout: 60_000,\n    allowOnly`, `    testTimeout: 240_000,\n    allowOnly`],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
