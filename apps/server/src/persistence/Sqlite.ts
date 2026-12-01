@@ -10,6 +10,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 
 import { hasPendingMigrations, runMigrations } from "./Migrations.ts";
 import { initializeV2Database } from "./initializeV2Database.ts";
+import { importT3CodeAttachments, t3CodeImportSource } from "./importT3Code.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
@@ -144,8 +145,12 @@ const makeLayerConfig = <E, R>(
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const { dbPath } = yield* ServerConfig.ServerConfig;
-      yield* initializeV2Database(dbPath);
+      const { dbPath, attachmentsDir } = yield* ServerConfig.ServerConfig;
+      const t3CodeDatabase = yield* t3CodeImportSource(dbPath);
+      const importedFrom = yield* initializeV2Database(dbPath, t3CodeDatabase);
+      if (importedFrom !== undefined && importedFrom === t3CodeDatabase) {
+        yield* importT3CodeAttachments(t3CodeDatabase, attachmentsDir);
+      }
       return fromPath(dbPath);
     }),
   );

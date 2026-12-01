@@ -32,6 +32,9 @@ const EXCLUDED_FILES = new Set([
   "SECURITY.md",
   ".github/SECURITY.md",
   "pnpm-lock.yaml",
+  // Imports T3 Code's data, so it names T3 Code.
+  "apps/server/src/persistence/importT3Code.ts",
+  "apps/server/src/persistence/importT3Code.test.ts",
   // Tests packaging/aur, which keeps upstream's asset names.
   "scripts/aur-release.test.ts",
 ]);
@@ -277,6 +280,10 @@ const DEV_ANNOTATIONS = `<svg width="128" height="128" viewBox="0 0 128 128" fil
 
 function writeBrandMarks() {
   write("README.md", NodeFS.readFileSync(NodePath.join(BRAND_DIR, "README.md"), "utf8"));
+  write(
+    "CONTRIBUTING.md",
+    NodeFS.readFileSync(NodePath.join(BRAND_DIR, "CONTRIBUTING.md"), "utf8"),
+  );
   write(
     "apps/web/src/components/T3Wordmark.tsx",
     `import { useId, type SVGProps } from "react";
@@ -659,6 +666,11 @@ function applyTargetedEdits() {
     ],
   ]);
   applySchemeEdits();
+  // Upstream builds Windows on Linux, where the server compile cache (about 40 files) cannot be
+  // generated. We build on a Windows runner, which ships the cache, so the payload cap grows by it.
+  edit("scripts/build-desktop-artifact.ts", [
+    [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],

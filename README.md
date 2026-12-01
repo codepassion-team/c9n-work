@@ -8,19 +8,30 @@
 
 > **Unofficial fork.** C9N Work is an unofficial fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. "T3 Code" and its logos are trademarks of T3 Tools, Inc. (see [TRADEMARK.md](./TRADEMARK.md)).
 
-C9N Work runs the coding agents on your machine and gives them one interface on desktop, web, and phone. It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent.
+C9N Work runs the coding agents on your machine and gives them one interface on desktop and web. It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent.
 
-## Run from source
+## Install
 
-There are no C9N Work installers yet. Install [Vite+](https://viteplus.dev/guide/) (`vp` provides the pinned Node version), then:
+Download the installer for your computer from the [latest release](https://github.com/codepassion-team/c9n-work/releases/latest). The builds are not signed yet, so the first launch needs one extra click.
 
-```bash
-vp i
-vp run dev           # server + web
-vp run dev:desktop   # Electron
-```
+**macOS**
 
-See [docs/operations/00_development.md](./docs/operations/00_development.md) for ports, seeding, and checks.
+1. Download `C9N-Work-<version>-arm64.dmg` for an Apple chip (M1 or newer) or `C9N-Work-<version>-x64.dmg` for an Intel Mac. Open it and drag **C9N Work (Beta)** into **Applications**.
+2. Open the app. When macOS says it can't verify the developer, go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+**Windows (x64)**
+
+1. Download `C9N-Work-<version>-x64.exe` and run it.
+2. When Windows SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
+
+There is no auto-update yet. Download each new release by hand.
+
+## Moving from T3 Code
+
+- On first launch, C9N Work copies your T3 Code projects, threads, history and attachments from `~/.t3` (`%USERPROFILE%\.t3` on Windows). T3 Code itself is only read, so both apps can stay installed.
+- This only happens when C9N Work has no data yet. If you already opened C9N Work, it keeps its own data.
+- Connected accounts (for example GitHub sign-in) are not copied. Sign in again in Settings.
+- The CLI is `c9n` (it was `t3`). Install it from **Settings → c9n command**.
 
 ## How it differs from T3 Code
 
@@ -29,16 +40,27 @@ See [docs/operations/00_development.md](./docs/operations/00_development.md) for
 - Desktop and mobile identifiers are `co.codepassion.c9nwork*`, the Electron profile is `c9n-work`, and the macOS Keychain item is `c9n-work Safe Storage`.
 - URL schemes are `c9n://` and `c9n-dev://`, so links never open T3 Code.
 - The desktop app installs its CLI as `c9n` (`~/.c9n-work/bin/c9n`).
-- Product analytics are off unless you set `T3CODE_TELEMETRY_ENABLED=1`.
+- No product analytics: nothing is sent unless you set your own `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`.
 - Bug-report, docs, release-notes and star links point to this repository.
 
 Not changed yet:
 
-- Hosted sign-in and the C9N Connect relay are upstream's (`*.t3.codes`). A local build leaves them off (no `.env`); they stay off until Code Passion runs its own. Do not `cp .env.example .env`: it holds upstream's keys.
+- Hosted sign-in and the C9N Connect relay are upstream's (`*.t3.codes`), so both stay off until Code Passion runs its own. `.env.example` ships them empty.
 - The CLI's installer, `c9n update`, the background service runtime and SSH hosts still download upstream's `t3` from upstream's releases, and copy about other machines still says `t3`.
-- Release downloads and update checks still read upstream's GitHub releases unless the build sets `T3CODE_DESKTOP_UPDATE_REPOSITORY` (CI on this repository sets it through `GITHUB_REPOSITORY`).
 - Internal package names (`@t3tools/*`), `T3CODE_*` environment variables, the `T3` workflow API global, and code identifiers keep upstream's names, so upstream merges stay clean.
 - There is no C9N Work privacy policy yet; the app's privacy link points to this repository.
+
+## Run from source
+
+Install [Vite+](https://viteplus.dev/guide/) (`vp` provides the pinned Node version), then:
+
+```bash
+vp i
+vp run dev           # server + web
+vp run dev:desktop   # Electron
+```
+
+See [docs/operations/00_development.md](./docs/operations/00_development.md) for ports, seeding, and checks, and [CONTRIBUTING.md](./CONTRIBUTING.md) for how we work and how releases are built.
 
 ## Syncing with upstream
 
