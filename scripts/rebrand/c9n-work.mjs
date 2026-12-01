@@ -671,6 +671,19 @@ function applyTargetedEdits() {
   edit("scripts/build-desktop-artifact.ts", [
     [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
   ]);
+  // Passkeys serve Connect sign-in, which is off, so a signed Mac build needs no provisioning
+  // profile: without T3CODE_MACOS_PROVISIONING_PROFILE it signs with Developer ID and
+  // brand/entitlements.mac.plist (upstream's passkey entitlements minus the passkey keys).
+  edit("scripts/build-desktop-artifact.ts", [
+    [
+      `...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),`,
+      `...(signed\n        ? {\n            sign: path.join(repoRoot, "scripts/sign-macos.ts"),\n            entitlements: path.join(repoRoot, "scripts/rebrand/brand/entitlements.mac.plist"),\n          }\n        : {}),`,
+    ],
+    [
+      `    options.platform === "mac" && options.signed\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+      `    options.platform === "mac" &&\n    options.signed &&\n    loadRepoEnv({ repoRoot }).T3CODE_MACOS_PROVISIONING_PROFILE?.trim()\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+    ],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],

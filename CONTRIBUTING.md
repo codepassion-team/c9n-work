@@ -57,7 +57,24 @@ vp run dist:desktop:dmg:x64     # Intel; needs `rustup target add x86_64-apple-d
 
 Before publishing, install the build on a real machine and open it once. Attach the installers and a SHA-256 checksum to the release, and copy the install steps from the README.
 
-Neither build is signed yet: macOS needs an Apple Developer certificate and Windows needs a code-signing certificate. Until then users confirm the first launch by hand.
+**Signed and notarized macOS builds** open without the "Apple could not verify" warning. One-time setup on the release Mac:
+
+1. Install a **Developer ID Application** certificate in the login keychain (Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application). Only the team's Account Holder can create one. Check it with `security find-identity -v -p codesigning`.
+2. Store notarization credentials in the keychain. Use an app-specific password from [account.apple.com](https://account.apple.com):
+   ```bash
+   xcrun notarytool store-credentials c9n-work-notary --apple-id <apple-id> --team-id <TEAMID>
+   ```
+
+Then build with signing on. electron-builder signs with the Developer ID, notarizes, and staples the ticket:
+
+```bash
+T3CODE_DESKTOP_SIGNED=true APPLE_KEYCHAIN=~/Library/Keychains/login.keychain-db \
+  APPLE_KEYCHAIN_PROFILE=c9n-work-notary vp run dist:desktop:dmg:arm64
+```
+
+To check the result, open the `.dmg` and run `spctl -a -vv "/Volumes/<volume>/C9N Work (Beta).app"`. It should report `source=Notarized Developer ID`.
+
+Windows builds are not signed yet. That needs a code-signing certificate, so until then Windows users confirm the first launch by hand.
 
 ## Security
 
