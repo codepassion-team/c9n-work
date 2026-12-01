@@ -25,7 +25,7 @@ Never `cp .env.example .env` expecting C9N Connect to work: its values are empty
 CI must be green. A green build is not proof on its own, so say in the pull request what you actually ran:
 
 - App or UI change: open the app and walk through the flow you changed.
-- CLI change: run the real `c9n` command.
+- CLI change: run the real `c9n-work` command (or `c9n work` through the team CLI).
 - Database change: run it on a copy of a real database, not only an empty one.
 - Add or update a test that fails without your change.
 

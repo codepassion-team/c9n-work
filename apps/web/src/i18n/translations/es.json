@@ -3191,8 +3191,8 @@
   "62450481c00d2ef3": "El entorno del borrador no está disponible para limpiar la transcripción.",
   "0674544195fcdc39": "Se añadió la transcripción original.",
   "c64cb58d9cecbcd2": "Falló la limpieza de la transcripción",
-  "c48b350d87a5bf1d": "The c9n command is unavailable.",
-  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
+  "130c85690e58106d": "The c9n-work command is unavailable.",
+  "186a1970e0127f50": "Failed to load the c9n-work command state.",
   "1bf6910332426e62": "El acceso a la red del escritorio no está disponible.",
   "453d2f1825d6e763": "No se pudo cargar el estado de exposición del servidor de escritorio.",
   "2f388f3d76869c03": "No se pudieron cargar los endpoints anunciados del escritorio.",
@@ -6496,7 +6496,7 @@
     "en esta terminal."
   ],
   "9d9b9624c7bd95df": "Otras carpetas",
-  "6962675c2fbd2412": [
+  "47772d4bb6d3bd5b": [
     "Added to ",
     {
       "i": 1,
@@ -6508,16 +6508,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "c9n"
+      "c": "c9n-work"
     },
     "."
   ],
-  "ac40ed9830c07799": [
+  "317ef9b43cd2c331": [
     "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "c9n"
+      "c": "c9n-work"
     },
     " from any terminal. Adds one line to",
     " ",
@@ -8104,17 +8104,17 @@
       "v": "v"
     }
   ],
-  "0977a913ecd277df": "Could not install c9n",
-  "eb200902b31d8e57": "Could not remove c9n",
-  "298e0d192556ec33": "Could not add c9n to PATH",
-  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
-  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
+  "323ee7de376904e8": "Could not install c9n-work",
+  "9b57b7fdfc630e73": "Could not remove c9n-work",
+  "7ab1ff443e857093": "Could not add c9n-work to PATH",
+  "e16270fe5f8bebc5": "Another c9n-work at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "32d66b52a3e12a3d": "Run C9N Work's CLI as `c9n-work` from any terminal.",
   "4f6e93011ef2da6f": "Instalado en {path}. Abre una terminal nueva para usarlo.",
   "371ca438cf467125": "Instalado en {path} y añadido al PATH en {file}. Abre una terminal nueva para usarlo.",
   "fd3eece9d1a7ea38": "Instalado en {path}, que aún no está en tu PATH.",
-  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
-  "67032064fd0f9cf1": "Quitar",
-  "21ef1d13d1bcbaf5": "Instalar",
+  "b8bf7a3f67855453": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n-work`.",
+  "4b0f522c848fd99e": "Remove",
+  "de113492e3c35e23": "Install",
   "9a284b5893dc04a2": "Modelo de OpenRouter",
   "c8361c16c47d5fb5": "Buscar modelos de transcripción",
   "d72eccdd92d4f989": "No se pudo guardar este cambio. Comprueba tu conexión y vuelve a intentarlo.",
@@ -12210,7 +12210,7 @@
   "0c5fc3b5e41e1956": "títulos de hilos generados prompt estilo personalizado nombres renombrar regenerar",
   "a83570bcb45d8fa1": "acerca de buscar actualizaciones descargar instalar actualizar versión",
   "d65bdf6748801734": "canal de versiones estable latest nightly preliminar",
-  "869c980e4458a304": "c9n command",
+  "2a87eb3e79c0ddd1": "c9n-work command",
   "46dd4dc08c1e552f": "cli terminal shell ruta instalar línea de comandos",
   "86479042bae0e2db": "App móvil",
   "dc2a999ca67ccf31": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",

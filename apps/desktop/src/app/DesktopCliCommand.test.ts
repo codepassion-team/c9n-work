@@ -101,7 +101,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const link = path.join(home, ".local", "bin", "c9n");
+      const link = path.join(home, ".local", "bin", "c9n-work");
 
       expect(yield* command.state).toEqual({
         supported: true,
@@ -113,9 +113,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* command.state).installedPath).toBe(link);
       const installed = yield* command.install;
       expect(installed.installedPath).toBe(link);
-      expect(installed.launcherPath).toBe(path.join(home, ".t3", "bin", "c9n"));
+      expect(installed.launcherPath).toBe(path.join(home, ".t3", "bin", "c9n-work"));
       expect(installed.pathSetup).toEqual({ file: "~/.zshrc", added: false });
-      expect(yield* fs.readLink(link)).toBe(path.join(home, ".t3", "bin", "c9n"));
+      expect(yield* fs.readLink(link)).toBe(path.join(home, ".t3", "bin", "c9n-work"));
       expect((yield* command.install).installedPath).toBe(link);
 
       // Add to PATH appends one line, once, and keeps a final line with no newline intact.
@@ -134,7 +134,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
       expect((yield* command.uninstall).installedPath).toBeNull();
       expect(yield* fs.exists(link)).toBe(false);
-      expect(yield* fs.exists(path.join(home, ".t3", "bin", "c9n"))).toBe(true);
+      expect(yield* fs.exists(path.join(home, ".t3", "bin", "c9n-work"))).toBe(true);
       // Removed stays removed: first launch never installs again.
       yield* command.installOnFirstLaunch;
       expect(yield* fs.exists(link)).toBe(false);
@@ -145,63 +145,63 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* later.install;
       yield* later.uninstall;
       yield* later.installOnFirstLaunch;
-      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "c9n"))).toBe(false);
+      expect(yield* fs.exists(path.join(laterHome, ".local", "bin", "c9n-work"))).toBe(false);
 
-      // An app that ran before left its settings or launcher. Its user may have removed c9n or
+      // An app that ran before left its settings or launcher. Its user may have removed c9n-work or
       // chosen another, so first launch leaves it to Settings, where Install still works.
-      for (const left of ["userdata/desktop-settings.json", "bin/c9n"]) {
+      for (const left of ["userdata/desktop-settings.json", "bin/c9n-work"]) {
         const upgradedHome = yield* fs.makeTempDirectoryScoped();
         const leftFile = path.join(upgradedHome, ".t3", left);
         yield* fs.makeDirectory(path.dirname(leftFile), { recursive: true });
         yield* fs.writeFileString(leftFile, `#!/bin/sh\n# ${DesktopCliShim.MARKER}\n`);
         const upgraded = yield* commandIn({ home: upgradedHome, env });
         yield* upgraded.installOnFirstLaunch;
-        const upgradedLink = path.join(upgradedHome, ".local", "bin", "c9n");
+        const upgradedLink = path.join(upgradedHome, ".local", "bin", "c9n-work");
         expect(yield* fs.exists(upgradedLink)).toBe(false);
         expect((yield* upgraded.install).installedPath).toBe(upgradedLink);
       }
     }),
   );
 
-  it.effect("never replaces or removes a c9n it did not create", () =>
+  it.effect("never replaces or removes a c9n-work it did not create", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const home = yield* fs.makeTempDirectoryScoped();
       const command = yield* commandIn({ home, env });
-      const theirs = path.join(home, ".local", "bin", "c9n");
+      const theirs = path.join(home, ".local", "bin", "c9n-work");
       yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
-      yield* fs.writeFileString(theirs, "npm's c9n\n");
+      yield* fs.writeFileString(theirs, "npm's c9n-work\n");
       yield* fs.makeDirectory(path.join(home, "bin"), { recursive: true });
-      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "c9n"));
+      yield* fs.symlink(path.join(home, "gone"), path.join(home, "bin", "c9n-work"));
 
       const error = yield* Effect.flip(command.install);
-      expect(error.message).toContain("Another c9n command is already in");
+      expect(error.message).toContain("Another c9n-work command is already in");
       yield* command.uninstall;
-      expect(yield* fs.readFileString(theirs)).toBe("npm's c9n\n");
-      expect(yield* fs.readLink(path.join(home, "bin", "c9n"))).toBe(path.join(home, "gone"));
+      expect(yield* fs.readFileString(theirs)).toBe("npm's c9n-work\n");
+      expect(yield* fs.readLink(path.join(home, "bin", "c9n-work"))).toBe(path.join(home, "gone"));
 
-      // A fresh install beside someone else's c9n (even off PATH or a dangling link) adds no second
-      // c9n in ~/bin.
+      // A fresh install beside someone else's c9n-work (even off PATH or a dangling link) adds no second
+      // c9n-work in ~/bin.
       for (const dangling of [false, true]) {
         const besideHome = yield* fs.makeTempDirectoryScoped();
-        const other = path.join(besideHome, ".local", "bin", "c9n");
+        const other = path.join(besideHome, ".local", "bin", "c9n-work");
         yield* fs.makeDirectory(path.dirname(other), { recursive: true });
         yield* dangling
           ? fs.symlink(path.join(besideHome, "gone"), other)
-          : fs.writeFileString(other, "npm's c9n\n");
+          : fs.writeFileString(other, "npm's c9n-work\n");
         yield* (yield* commandIn({ home: besideHome })).installOnFirstLaunch;
-        expect(yield* fs.exists(path.join(besideHome, "bin", "c9n"))).toBe(false);
+        expect(yield* fs.exists(path.join(besideHome, "bin", "c9n-work"))).toBe(false);
       }
 
-      const launcher = path.join(home, ".t3", "bin", "c9n");
-      yield* fs.writeFileString(launcher, "npm's c9n\n");
+      const launcher = path.join(home, ".t3", "bin", "c9n-work");
+      yield* fs.writeFileString(launcher, "npm's c9n-work\n");
       env.PATH = path.dirname(launcher);
       expect(yield* command.state).toMatchObject({ onPath: false, shadowedBy: launcher });
       expect((yield* Effect.flip(command.install)).message).toContain("Could not set up");
       yield* command.uninstall;
-      expect(yield* fs.readFileString(launcher)).toBe("npm's c9n\n");
+      expect(yield* fs.readFileString(launcher)).toBe("npm's c9n-work\n");
     }),
   );
 
@@ -217,9 +217,9 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const after = yield* commandIn({ home, baseDir: path.join(home, "new-t3"), env });
       // A first launch leaves another home's command alone; only Install takes it over.
       yield* after.installOnFirstLaunch;
-      expect(yield* fs.readLink(link!)).toBe(path.join(home, "old-t3", "bin", "c9n"));
+      expect(yield* fs.readLink(link!)).toBe(path.join(home, "old-t3", "bin", "c9n-work"));
       // On PATH, it runs the other home's launcher. Settings offers Install (not Remove, and not
-      // "another c9n runs first"), which updates that link in place.
+      // "another c9n-work runs first"), which updates that link in place.
       env.PATH = path.dirname(link!);
       expect(yield* after.state).toMatchObject({ installedPath: null, onPath: false });
       expect((yield* after.state).shadowedBy).toBeUndefined();
@@ -228,41 +228,44 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect((yield* after.state).pathSetup).toBeUndefined();
       yield* Effect.flip(after.addToPath);
       expect(yield* fs.exists(path.join(home, ".zshrc"))).toBe(false);
-      // Behind another c9n the install fails, and the old link still works.
+      // Behind another c9n-work the install fails, and the old link still works.
       const shadow = path.join(home, "shadow");
       yield* fs.makeDirectory(shadow);
-      yield* fs.writeFileString(path.join(shadow, "c9n"), "#!/bin/sh\n", { mode: 0o755 });
+      yield* fs.writeFileString(path.join(shadow, "c9n-work"), "#!/bin/sh\n", { mode: 0o755 });
       env.PATH = shadow;
       yield* Effect.flip(after.install);
-      expect(yield* fs.readLink(link!)).toBe(path.join(home, "old-t3", "bin", "c9n"));
+      expect(yield* fs.readLink(link!)).toBe(path.join(home, "old-t3", "bin", "c9n-work"));
       // Install takes it over, also with its folder first on PATH.
       env.PATH = path.dirname(link!);
       expect((yield* after.install).installedPath).toBe(link);
-      expect(yield* fs.readLink(link!)).toBe(path.join(home, "new-t3", "bin", "c9n"));
+      expect(yield* fs.readLink(link!)).toBe(path.join(home, "new-t3", "bin", "c9n-work"));
       env.PATH = "";
       yield* after.uninstall;
-      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n"))).toBe(false);
-      expect(yield* fs.exists(path.join(home, "bin", "c9n"))).toBe(false);
+      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n-work"))).toBe(false);
+      expect(yield* fs.exists(path.join(home, "bin", "c9n-work"))).toBe(false);
 
       // A folder already on PATH wins, even written with a trailing slash.
       env.PATH = `${path.join(home, "bin")}/`;
-      expect((yield* after.install).installedPath).toBe(path.join(home, "bin", "c9n"));
+      expect((yield* after.install).installedPath).toBe(path.join(home, "bin", "c9n-work"));
 
       // An old link of ours is updated where it is, not moved to a folder that may be off PATH.
       yield* fs.writeFileString(path.join(home, "bin", "t3.staging"), "mine");
-      yield* fs.remove(path.join(home, "bin", "c9n"));
-      yield* fs.symlink(path.join(home, "old-t3", "bin", "c9n"), path.join(home, "bin", "c9n"));
-      env.PATH = "";
-      expect((yield* after.install).installedPath).toBe(path.join(home, "bin", "c9n"));
-      expect(yield* fs.readLink(path.join(home, "bin", "c9n"))).toBe(
-        path.join(home, "new-t3", "bin", "c9n"),
+      yield* fs.remove(path.join(home, "bin", "c9n-work"));
+      yield* fs.symlink(
+        path.join(home, "old-t3", "bin", "c9n-work"),
+        path.join(home, "bin", "c9n-work"),
       );
-      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n"))).toBe(false);
+      env.PATH = "";
+      expect((yield* after.install).installedPath).toBe(path.join(home, "bin", "c9n-work"));
+      expect(yield* fs.readLink(path.join(home, "bin", "c9n-work"))).toBe(
+        path.join(home, "new-t3", "bin", "c9n-work"),
+      );
+      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n-work"))).toBe(false);
       expect(yield* fs.readFileString(path.join(home, "bin", "t3.staging"))).toBe("mine");
     }),
   );
 
-  it.effect("refuses to install behind another c9n that runs first", () =>
+  it.effect("refuses to install behind another c9n-work that runs first", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
       const fs = yield* FileSystem.FileSystem;
@@ -270,26 +273,26 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const home = yield* fs.makeTempDirectoryScoped();
       const shadow = path.join(home, "shadow");
       yield* fs.makeDirectory(shadow);
-      yield* fs.writeFileString(path.join(shadow, "c9n"), "#!/bin/sh\n", { mode: 0o755 });
+      yield* fs.writeFileString(path.join(shadow, "c9n-work"), "#!/bin/sh\n", { mode: 0o755 });
       env.PATH = [shadow, `${path.join(home, ".local", "bin")}/`].join(":");
 
       const command = yield* commandIn({ home, env });
-      const theirs = path.join(shadow, "c9n");
+      const theirs = path.join(shadow, "c9n-work");
       expect((yield* command.state).shadowedBy).toBe(theirs);
       const error = yield* Effect.flip(command.install);
       expect(error.message).toContain(theirs);
       yield* command.installOnFirstLaunch;
-      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n"))).toBe(false);
+      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n-work"))).toBe(false);
       expect(yield* fs.readFileString(theirs)).toBe("#!/bin/sh\n");
 
-      // Its folder is already on PATH behind theirs; adding it again would change which c9n runs.
+      // Its folder is already on PATH behind theirs; adding it again would change which c9n-work runs.
       yield* fs.makeDirectory(path.join(home, ".local", "bin"), { recursive: true });
       yield* fs.symlink(
-        path.join(home, ".t3", "bin", "c9n"),
-        path.join(home, ".local", "bin", "c9n"),
+        path.join(home, ".t3", "bin", "c9n-work"),
+        path.join(home, ".local", "bin", "c9n-work"),
       );
       const behind = yield* command.state;
-      expect(behind.installedPath).toBe(path.join(home, ".local", "bin", "c9n"));
+      expect(behind.installedPath).toBe(path.join(home, ".local", "bin", "c9n-work"));
       expect(behind.pathSetup).toBeUndefined();
       // Off PATH behind theirs, adding the folder would still put ours first.
       env.PATH = shadow;
@@ -297,23 +300,23 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* Effect.flip(command.addToPath);
       expect(yield* fs.exists(path.join(home, ".zshrc"))).toBe(false);
       env.PATH = [shadow, `${path.join(home, ".local", "bin")}/`].join(":");
-      yield* fs.remove(path.join(home, ".local", "bin", "c9n"));
+      yield* fs.remove(path.join(home, ".local", "bin", "c9n-work"));
 
       // A first-launch install that failed is not retried behind the user's back.
       yield* fs.remove(theirs);
       yield* command.installOnFirstLaunch;
-      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n"))).toBe(false);
+      expect(yield* fs.exists(path.join(home, ".local", "bin", "c9n-work"))).toBe(false);
       const installed = yield* command.install;
       expect(installed).toMatchObject({
         onPath: true,
-        installedPath: path.join(home, ".local", "bin", "c9n"),
+        installedPath: path.join(home, ".local", "bin", "c9n-work"),
       });
       expect(installed.shadowedBy).toBeUndefined();
     }),
   );
 
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
-    "skips a c9n directory or a file this user cannot execute",
+    "skips a c9n-work directory or a file this user cannot execute",
     () =>
       Effect.gen(function* () {
         const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
@@ -323,56 +326,58 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         const folder = path.join(home, "folder");
         const plain = path.join(home, "plain");
         const shadow = path.join(home, "shadow");
-        yield* fs.makeDirectory(path.join(folder, "c9n"), { recursive: true });
+        yield* fs.makeDirectory(path.join(folder, "c9n-work"), { recursive: true });
         yield* fs.makeDirectory(plain);
-        yield* fs.writeFileString(path.join(plain, "c9n"), "notes\n");
+        yield* fs.writeFileString(path.join(plain, "c9n-work"), "notes\n");
         // Root can execute mode 0o601; other users must honor the owner permissions.
-        yield* fs.chmod(path.join(plain, "c9n"), process.getuid?.() === 0 ? 0o600 : 0o601);
+        yield* fs.chmod(path.join(plain, "c9n-work"), process.getuid?.() === 0 ? 0o600 : 0o601);
         yield* fs.makeDirectory(shadow);
-        yield* fs.writeFileString(path.join(shadow, "c9n"), "#!/bin/sh\n", { mode: 0o755 });
+        yield* fs.writeFileString(path.join(shadow, "c9n-work"), "#!/bin/sh\n", { mode: 0o755 });
         env.PATH = [folder, plain, shadow, path.join(home, ".local", "bin")].join(":");
 
         const command = yield* commandIn({ home, env });
-        expect((yield* command.state).shadowedBy).toBe(path.join(shadow, "c9n"));
+        expect((yield* command.state).shadowedBy).toBe(path.join(shadow, "c9n-work"));
 
         const error = yield* Effect.flip(command.install);
-        expect(error.message).toContain(path.join(shadow, "c9n"));
+        expect(error.message).toContain(path.join(shadow, "c9n-work"));
 
         yield* fs.remove(shadow, { recursive: true });
         expect(yield* command.install).toMatchObject({
           onPath: true,
-          installedPath: path.join(home, ".local", "bin", "c9n"),
+          installedPath: path.join(home, ".local", "bin", "c9n-work"),
         });
       }),
   );
 
-  it.effect("does not treat its own launcher as another c9n when its folder is first on PATH", () =>
-    Effect.gen(function* () {
-      const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const home = yield* fs.makeTempDirectoryScoped();
-      const launcher = path.join(home, ".t3", "bin", "c9n");
-      env.PATH = [path.dirname(launcher), path.join(home, ".local", "bin")].join(":");
+  it.effect(
+    "does not treat its own launcher as another c9n-work when its folder is first on PATH",
+    () =>
+      Effect.gen(function* () {
+        const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped();
+        const launcher = path.join(home, ".t3", "bin", "c9n-work");
+        env.PATH = [path.dirname(launcher), path.join(home, ".local", "bin")].join(":");
 
-      const command = yield* commandIn({ home, env });
-      const installed = yield* command.install;
+        const command = yield* commandIn({ home, env });
+        const installed = yield* command.install;
 
-      expect(yield* fs.exists(launcher)).toBe(true);
-      expect(installed).toMatchObject({
-        onPath: true,
-        installedPath: path.join(home, ".local", "bin", "c9n"),
-      });
-      expect(installed.shadowedBy).toBeUndefined();
-      expect(yield* command.state).toEqual(installed);
+        expect(yield* fs.exists(launcher)).toBe(true);
+        expect(installed).toMatchObject({
+          onPath: true,
+          installedPath: path.join(home, ".local", "bin", "c9n-work"),
+        });
+        expect(installed.shadowedBy).toBeUndefined();
+        expect(yield* command.state).toEqual(installed);
 
-      const removed = yield* command.uninstall;
-      expect(removed.installedPath).toBeNull();
-      expect(removed.onPath).toBe(true);
-      expect(yield* command.state).toEqual(removed);
-      expect(yield* fs.exists(installed.installedPath!)).toBe(false);
-      expect(yield* fs.exists(launcher)).toBe(true);
-    }),
+        const removed = yield* command.uninstall;
+        expect(removed.installedPath).toBeNull();
+        expect(removed.onPath).toBe(true);
+        expect(yield* command.state).toEqual(removed);
+        expect(yield* fs.exists(installed.installedPath!)).toBe(false);
+        expect(yield* fs.exists(launcher)).toBe(true);
+      }),
   );
 
   it.effect("leaves the Windows PATH alone when it cannot be read", () =>
@@ -391,7 +396,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       registry.failReads = false;
       const launcherDir = DesktopCliShim.launcherPath(
         environmentFor(yield* Path.Path, { home, baseDir: `${home}/.t3`, platform: "win32" }),
-      ).replace(/[\\/]c9n\.cmd$/, "");
+      ).replace(/[\\/]c9n-work\.cmd$/, "");
       yield* command.install;
       expect(registry.path).toBe(`${userPath};${launcherDir}`);
       yield* command.uninstall;
@@ -432,11 +437,14 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       yield* command.uninstall;
       expect(registry.path).toBe(userPath);
 
-      // A fresh install beside a standalone c9n.cmd (from `c9n install`), even off PATH, leaves
+      // A fresh install beside a standalone c9n-work.cmd (from `c9n-work install`), even off PATH, leaves
       // PATH alone.
       const besideHome = yield* fs.makeTempDirectoryScoped();
       yield* fs.makeDirectory(path.join(besideHome, ".local", "bin"), { recursive: true });
-      yield* fs.writeFileString(path.join(besideHome, ".local", "bin", "c9n.cmd"), "@echo off\r\n");
+      yield* fs.writeFileString(
+        path.join(besideHome, ".local", "bin", "c9n-work.cmd"),
+        "@echo off\r\n",
+      );
       const beside = fakePowerShell("C:\\Tools");
       yield* (yield* commandIn({ home: besideHome, platform: "win32" }, beside.spawner))
         .installOnFirstLaunch;

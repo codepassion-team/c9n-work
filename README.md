@@ -31,7 +31,7 @@ There is no auto-update yet. Download each new release by hand.
 - On first launch, C9N Work copies your T3 Code projects, threads, history and attachments from `~/.t3` (`%USERPROFILE%\.t3` on Windows). T3 Code itself is only read, so both apps can stay installed.
 - This only happens when C9N Work has no data yet. If you already opened C9N Work, it keeps its own data.
 - Connected accounts (for example GitHub sign-in) are not copied. Sign in again in Settings.
-- The CLI is `c9n` (it was `t3`). Install it from **Settings → c9n command**.
+- The CLI is `c9n-work` (it was `t3`). Install it from **Settings → c9n-work command**. With the team CLI ([codepassion-team/cli](https://github.com/codepassion-team/cli)) you can also run it as `c9n work <command>`.
 
 ## How it differs from T3 Code
 
@@ -39,7 +39,7 @@ There is no auto-update yet. Download each new release by hand.
 - Data lives in `~/.c9n-work` (T3 Code uses `~/.t3`), so both apps can run on one machine without sharing a database.
 - Desktop and mobile identifiers are `co.codepassion.c9nwork*`, the Electron profile is `c9n-work`, and the macOS Keychain item is `c9n-work Safe Storage`.
 - URL schemes are `c9n://` and `c9n-dev://`, so links never open T3 Code.
-- The desktop app installs its CLI as `c9n` (`~/.c9n-work/bin/c9n`).
+- The desktop app installs its CLI as `c9n-work` (`~/.c9n-work/bin/c9n-work`); `c9n` stays free for the team CLI.
 - No product analytics: nothing is sent unless you set your own `T3CODE_TELEMETRY_HOST` and `T3CODE_TELEMETRY_KEY`.
 - Bug-report, docs, release-notes and star links point to this repository.
 
