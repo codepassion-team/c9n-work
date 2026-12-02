@@ -24,7 +24,7 @@ permissions:
 
 env:
   # The release this branch's pull_request builds attach to.
-  RELEASE_TAG: c9n-work-v0.1.13-beta.2
+  RELEASE_TAG: c9n-work-v0.1.13-beta.3
 
 concurrency:
   group: c9n-windows-installer-${{ github.ref }}
@@ -55,9 +55,14 @@ jobs:
         run: vp install
 
       - name: Build installer
+        shell: bash
         env:
           T3CODE_DESKTOP_KEEP_STAGE: "true"
-        run: vp run dist:desktop:win:x64
+          # Turns on the in-app update check (app-update.yml, latest.yml) against our releases.
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: codepassion-team/c9n-work
+          TAG: ${{ inputs.release_tag || env.RELEASE_TAG }}
+        # Each release needs its own version (c9n-work-v<version>): apps only see a newer one.
+        run: T3CODE_DESKTOP_VERSION="${TAG#c9n-work-v}" vp run dist:desktop:win:x64
 
       # Upstream caps the packaged file count; show what is in the package when a build fails.
       - name: List packaged files
@@ -91,4 +96,4 @@ jobs:
         run: |
           cd release
           for f in *.exe; do sha256sum "$f" > "$f.sha256"; done
-          gh release upload "$TAG" *.exe *.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" *.exe *.exe.sha256 *.exe.blockmap latest.yml --clobber --repo "$GITHUB_REPOSITORY"

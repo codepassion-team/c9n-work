@@ -24,7 +24,7 @@ Download the installer for your computer from the [latest release](https://githu
 1. Download `C9N-Work-<version>-x64.exe` and run it.
 2. When Windows SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
 
-There is no auto-update yet. Download each new release by hand.
+From Beta 3 on, the app tells you in the sidebar when a newer release is out; **Download** opens its release page. Install it the same way as above.
 
 ## Moving from T3 Code
 
