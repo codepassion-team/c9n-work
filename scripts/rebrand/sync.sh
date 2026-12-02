@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 
 node scripts/rebrand/c9n-work.mjs apply
 for app in web mobile desktop; do (cd "apps/$app" && vp run i18n:generate); done
-node scripts/rebrand/c9n-work.mjs i18n-remap
+node scripts/rebrand/c9n-work.mjs i18n-remap "${1:-upstream/main}"
 vp run icons:export
 vp run icons:export:android
 node scripts/rebrand/c9n-work.mjs mac-icons

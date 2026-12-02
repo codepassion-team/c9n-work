@@ -492,9 +492,10 @@ function applySchemeEdits() {
   }
 }
 
-// The desktop app's own CLI command is `c9n`. The npm package, release archives, the background
-// service runtime and SSH hosts still come from upstream and stay `t3`, so only the command the
-// desktop app installs, its detection, its help name and the copy about it change.
+// `c9n` belongs to the team CLI (codepassion-team/cli), which runs this as `c9n work <args>`.
+// Only the command the desktop app installs, its detection, help name and copy change; the npm
+// package, release archives, service runtime and SSH hosts still come from upstream as `t3`.
+const CLI = "c9n-work";
 // `t3`, and the Windows `t3.cmd` / `t3.exe` launchers.
 const COMMAND_TOKEN = /(?<![\w@./-])t3(?=\.(?:cmd|exe)\b|(?![\w.-]))/g;
 const NPM_PACKAGE_LINE = /npx t3|"name":"t3"|t3@|t3-launcher|node_modules|npm/;
@@ -525,26 +526,26 @@ function applyCommandRename() {
     const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
     const next = text
       .split("\n")
-      .map((line) => (keep?.test(line) ? line : line.replace(COMMAND_TOKEN, "c9n")))
+      .map((line) => (keep?.test(line) ? line : line.replace(COMMAND_TOKEN, CLI)))
       .join("\n");
     if (next !== text) write(file, next);
   }
-  edit("apps/server/src/cli/server.ts", [["Same as `t3`.", "Same as `c9n`."]]);
+  edit("apps/server/src/cli/server.ts", [["Same as `t3`.", "Same as `" + CLI + "`."]]);
   edit("apps/server/src/cli/invocation.ts", [
-    ["return `t3 ${input.subcommand}`;", "return `c9n ${input.subcommand}`;"],
-    ["command !== `t3 ${subcommand}`", "command !== `c9n ${subcommand}`"],
-    [`resolveCommandPath("t3")`, `resolveCommandPath("c9n")`],
+    ["return `t3 ${input.subcommand}`;", "return `" + CLI + " ${input.subcommand}`;"],
+    ["command !== `t3 ${subcommand}`", "command !== `" + CLI + " ${subcommand}`"],
+    [`resolveCommandPath("t3")`, `resolveCommandPath("${CLI}")`],
   ]);
   edit("apps/web/src/lib/bootError.ts", [
-    [`state.onPath ? "t3 triage"`, `state.onPath ? "c9n triage"`],
+    [`state.onPath ? "t3 triage"`, `state.onPath ? "${CLI} triage"`],
   ]);
   edit("apps/web/src/components/settings/settingsSearch.ts", [
-    [`msg("t3 command")`, `msg("c9n command")`],
+    [`msg("t3 command")`, `msg("${CLI} command")`],
   ]);
   edit("apps/web/src/components/onboarding/WelcomePage.tsx", [
-    ["The phone and `t3` on PATH", "The phone and `c9n` on PATH"],
-    ["The desktop app links `t3` on", "The desktop app links `c9n` on"],
-    [`<code className="font-mono">t3</code>`, `<code className="font-mono">c9n</code>`],
+    ["The phone and `t3` on PATH", "The phone and `" + CLI + "` on PATH"],
+    ["The desktop app links `t3` on", "The desktop app links `" + CLI + "` on"],
+    [`<code className="font-mono">t3</code>`, `<code className="font-mono">${CLI}</code>`],
   ]);
 }
 
@@ -808,29 +809,29 @@ function applyTargetedEdits() {
   ]);
   edit("apps/server/src/cliCompileCache.test.ts", [
     [`/cache/t3code/compile-cache`, `/cache/c9n-work/compile-cache`],
-    [`"t3 __service-launcher [flags]"`, `"c9n __service-launcher [flags]"`],
+    [`"t3 __service-launcher [flags]"`, `"${CLI} __service-launcher [flags]"`],
   ]);
-  edit("apps/server/src/cli/pair.ts", [[`() => "t3 pair")`, `() => "c9n pair")`]]);
-  edit("apps/server/src/cli/thread.ts", [[`?? "t3 thread cli"`, `?? "c9n thread cli"`]]);
+  edit("apps/server/src/cli/pair.ts", [[`() => "t3 pair")`, `() => "${CLI} pair")`]]);
+  edit("apps/server/src/cli/thread.ts", [[`?? "t3 thread cli"`, `?? "${CLI} thread cli"`]]);
   edit("apps/server/src/cli/workflow.ts", [
-    [`|| "t3 workflow signal"`, `|| "c9n workflow signal"`],
+    [`|| "t3 workflow signal"`, `|| "${CLI} workflow signal"`],
   ]);
   // Upstream's npm launcher is on PATH as `t3`, not this app's `c9n`, so the root command names
   // the runtime by path.
   edit("apps/server/src/cli/invocation.test.ts", [
     [
-      `env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },\n        }),\n      ).toBe('sudo env "PATH=$PATH" c9n browser setup');`,
+      `env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },\n        }),\n      ).toBe('sudo env "PATH=$PATH" ${CLI} browser setup');`,
       `env: { T3CODE_NPM_LAUNCHER_PATH: npmLauncher },\n        }),\n      ).toBe("sudo /home/theo/.t3/runtime/versions/1.0.0/t3 browser setup");`,
     ],
   ]);
   edit("apps/desktop/src/app/DesktopCliCommand.test.ts", [
     [
       `["userdata/desktop-settings.json", "bin/t3"]`,
-      `["userdata/desktop-settings.json", "bin/c9n"]`,
+      `["userdata/desktop-settings.json", "bin/${CLI}"]`,
     ],
   ]);
   edit("apps/desktop/src/app/DesktopCliShim.test.ts", [
-    [`spawnSync("./bin/t3"`, `spawnSync("./bin/c9n"`],
+    [`spawnSync("./bin/t3"`, `spawnSync("./bin/${CLI}"`],
   ]);
   edit("apps/server/src/terminal/Manager.ts", [
     [`TERM_PROGRAM = "t3code"`, `TERM_PROGRAM = "c9n-work"`],
@@ -955,9 +956,39 @@ function saveI18nSidecar() {
   NodeFS.writeFileSync(SIDECAR, JSON.stringify(sidecar));
 }
 
-function remapI18n() {
+// Upstream's catalogs as a second source: a key an earlier rebrand renamed (often only its
+// $context) has no translation left here to carry over, but upstream still has it.
+function upstreamCatalogs(ref) {
+  const show = (file) =>
+    JSON.parse(
+      NodeChildProcess.execFileSync("git", ["show", `${ref}:${file}`], {
+        cwd: ROOT,
+        maxBuffer: 1 << 28,
+      }).toString(),
+    );
+  const catalogs = {};
+  for (const dir of CATALOG_DIRS) {
+    const locales = {};
+    for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
+      if (file === "en.json" || !file.endsWith(".json")) continue;
+      try {
+        locales[file] = show(`${dir}/${file}`);
+      } catch {}
+    }
+    catalogs[dir] = { english: show(`${dir}/en.json`), locales };
+  }
+  return catalogs;
+}
+
+function remapI18n(ref) {
   if (!NodeFS.existsSync(SIDECAR)) throw new Error("run `apply` before `i18n-remap`");
-  const sidecar = JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8"));
+  const report = remapFrom(JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8")));
+  if (ref) report.push(...remapFrom(upstreamCatalogs(ref)).map((line) => `${ref}: ${line}`));
+  NodeFS.rmSync(SIDECAR);
+  console.log(report.join("\n"));
+}
+
+function remapFrom(sidecar) {
   const report = [];
   for (const dir of CATALOG_DIRS) {
     const english = readJson(`${dir}/en.json`);
@@ -969,10 +1000,11 @@ function remapI18n() {
       const oldLocale = old.locales[file] ?? {};
       const byEnglish = new Map();
       for (const key of vanished) {
-        const text = JSON.stringify(old.english[key]);
-        const translated = oldLocale[key];
-        if (translated === undefined || JSON.stringify(translated) === text) continue;
-        byEnglish.set(text, [...(byEnglish.get(text) ?? []), JSON.stringify(translated)]);
+        const text = rebrandText(JSON.stringify(old.english[key]));
+        if (oldLocale[key] === undefined) continue;
+        const translated = rebrandText(JSON.stringify(oldLocale[key]));
+        if (translated === text) continue;
+        byEnglish.set(text, [...(byEnglish.get(text) ?? []), translated]);
       }
       let restored = 0;
       let ambiguous = 0;
@@ -990,8 +1022,7 @@ function remapI18n() {
       report.push(`${dir}/${file}: restored ${restored}, ambiguous ${ambiguous}`);
     }
   }
-  NodeFS.rmSync(SIDECAR);
-  console.log(report.join("\n"));
+  return report;
 }
 
 function apply() {
@@ -1186,7 +1217,7 @@ function contextBudget() {
 const command = process.argv[2];
 if (command === "mac-icons") await macIcons();
 else if (command === "apply") apply();
-else if (command === "i18n-remap") remapI18n();
+else if (command === "i18n-remap") remapI18n(process.argv[3]);
 else if (command === "check") check();
 else if (command === "context-budget") contextBudget();
 else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");

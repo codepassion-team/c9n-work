@@ -51,9 +51,9 @@ const listedPaths = (command: Command.Command.Any, path: string): ReadonlyArray<
   ),
 ];
 
-it("feedback subjects name every listed c9n command", () => {
+it("feedback subjects name every listed c9n-work command", () => {
   expect([...T3_CLI_COMMANDS].sort()).toEqual(
-    [...listedPaths(makeCli({ cloudEnabled: true }), "c9n")].sort(),
+    [...listedPaths(makeCli({ cloudEnabled: true }), "c9n-work")].sort(),
   );
 });
 

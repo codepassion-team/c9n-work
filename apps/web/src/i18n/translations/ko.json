@@ -3198,8 +3198,8 @@
   "62450481c00d2ef3": "초안의 환경을 사용할 수 없어 받아쓴 내용을 정리할 수 없습니다.",
   "0674544195fcdc39": "원본 받아쓰기 내용이 추가되었습니다.",
   "c64cb58d9cecbcd2": "받아쓴 내용 정리 실패",
-  "c48b350d87a5bf1d": "The c9n command is unavailable.",
-  "0cf6a2ebdb0f9afe": "Failed to load the c9n command state.",
+  "130c85690e58106d": "The c9n-work command is unavailable.",
+  "186a1970e0127f50": "Failed to load the c9n-work command state.",
   "1bf6910332426e62": "데스크톱 네트워크 액세스를 사용할 수 없습니다.",
   "453d2f1825d6e763": "데스크톱 서버 노출 상태를 불러오지 못했습니다.",
   "2f388f3d76869c03": "알려진 데스크톱 엔드포인트를 불러오지 못했습니다.",
@@ -6521,7 +6521,7 @@
     "을(를) 실행하세요."
   ],
   "9d9b9624c7bd95df": "기타 폴더",
-  "6962675c2fbd2412": [
+  "47772d4bb6d3bd5b": [
     "Added to ",
     {
       "i": 1,
@@ -6533,16 +6533,16 @@
     {
       "t": "code",
       "i": 2,
-      "c": "c9n"
+      "c": "c9n-work"
     },
     "."
   ],
-  "ac40ed9830c07799": [
+  "317ef9b43cd2c331": [
     "Use ",
     {
       "t": "code",
       "i": 1,
-      "c": "c9n"
+      "c": "c9n-work"
     },
     " from any terminal. Adds one line to",
     " ",
@@ -8124,17 +8124,17 @@
     },
     ")"
   ],
-  "0977a913ecd277df": "Could not install c9n",
-  "eb200902b31d8e57": "Could not remove c9n",
-  "298e0d192556ec33": "Could not add c9n to PATH",
-  "5b0fe37a8a2592d8": "Another c9n at {path} runs first in a new terminal. Remove it to use C9N Work's.",
-  "70602ac05c930390": "Run C9N Work's CLI as `c9n` from any terminal.",
+  "323ee7de376904e8": "Could not install c9n-work",
+  "9b57b7fdfc630e73": "Could not remove c9n-work",
+  "7ab1ff443e857093": "Could not add c9n-work to PATH",
+  "e16270fe5f8bebc5": "Another c9n-work at {path} runs first in a new terminal. Remove it to use C9N Work's.",
+  "32d66b52a3e12a3d": "Run C9N Work's CLI as `c9n-work` from any terminal.",
   "4f6e93011ef2da6f": "{path}에 설치되었습니다. 사용하려면 새 터미널을 여세요.",
   "371ca438cf467125": "{path}에 설치되었고 {file}에서 PATH에 추가되었습니다. 사용하려면 새 터미널을 여세요.",
   "fd3eece9d1a7ea38": "{path}에 설치되었지만 아직 PATH에 없습니다.",
-  "8fa43d2daaa2f422": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n`.",
-  "67032064fd0f9cf1": "제거",
-  "21ef1d13d1bcbaf5": "설치",
+  "b8bf7a3f67855453": "Installed at {path}, which is not on your PATH yet. Add its folder to your PATH to run `c9n-work`.",
+  "4b0f522c848fd99e": "제거",
+  "de113492e3c35e23": "설치",
   "9a284b5893dc04a2": "OpenRouter 모델",
   "c8361c16c47d5fb5": "받아쓰기 모델 검색",
   "d72eccdd92d4f989": "이 변경 사항을 저장할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
@@ -12216,7 +12216,7 @@
   "0c5fc3b5e41e1956": "생성된 스레드 제목 프롬프트 사용자 지정 스타일 이름 지정 이름 바꾸기 다시 생성",
   "a83570bcb45d8fa1": "정보 업데이트 확인 다운로드 설치 업그레이드 릴리스",
   "d65bdf6748801734": "릴리스 채널 안정 latest nightly 사전 릴리스",
-  "869c980e4458a304": "c9n command",
+  "2a87eb3e79c0ddd1": "c9n-work command",
   "46dd4dc08c1e552f": "CLI 터미널 셸 경로 설치 명령줄",
   "86479042bae0e2db": "모바일 앱",
   "dc2a999ca67ccf31": "휴대폰 태블릿 iPhone iPad iOS Android App Store Google Play QR",

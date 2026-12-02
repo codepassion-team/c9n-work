@@ -62,7 +62,7 @@ const connectUnavailableCommand = Command.make("connect", {
   Command.withHandler(() =>
     Effect.fail(
       new CliError.ShowHelp({
-        commandPath: ["c9n", "connect"],
+        commandPath: ["c9n-work", "connect"],
         errors: [new ConnectPublicConfigMissingError({ cause: connectPublicConfigMissingMessage })],
       }),
     ),
@@ -70,16 +70,16 @@ const connectUnavailableCommand = Command.make("connect", {
 );
 
 export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
-  Command.make("c9n", { ...sharedServerCommandFlags }).pipe(
+  Command.make("c9n-work", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run C9N Work in this terminal and open it in your browser. To use it from your other devices, run `c9n up`.",
+      "Run C9N Work in this terminal and open it in your browser. To use it from your other devices, run `c9n-work up`.",
     ),
     Command.withHandler(runDefaultServerCommand),
     Command.withSubcommands([
       Command.make("help").pipe(
         Command.withDescription("Show command help."),
         Command.withHandler(() =>
-          Effect.fail(new CliError.ShowHelp({ commandPath: ["c9n"], errors: [] })),
+          Effect.fail(new CliError.ShowHelp({ commandPath: ["c9n-work"], errors: [] })),
         ),
       ),
       acpMcpBridgeCommand,
