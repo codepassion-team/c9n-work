@@ -685,6 +685,13 @@ function applyTargetedEdits() {
       `    environment: "node",\n    include: ["src/**/*.test.ts"],\n    testTimeout: 30_000,`,
     ],
   ]);
+  // Same runners: the Test job passed every test but ran out of upstream's 10 minutes.
+  edit(".github/workflows/ci.yml", [
+    [
+      "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n",
+      "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 25\n",
+    ],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
