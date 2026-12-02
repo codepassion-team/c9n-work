@@ -9,7 +9,7 @@ git merge upstream/main          # take upstream's side of conflicting brand str
 scripts/rebrand/sync.sh          # apply, i18n regenerate + remap, icons, format, check, i18n-audit
 ```
 
-`sync.sh` runs `c9n-work.mjs apply`, `vp run i18n:generate` in web/mobile/desktop, `c9n-work.mjs i18n-remap` (carries translations to the re-hashed keys), `vp run icons:export` and `icons:export:android` (needs Xcode's Icon Composer), `c9n-work.mjs mac-icons`, `vp fmt` on the changed files, then `check` and `i18n-audit`.
+`sync.sh` runs `c9n-work.mjs apply`, `vp run i18n:generate` in web/mobile/desktop, `c9n-work.mjs i18n-remap <upstream ref>` (carries translations to the re-hashed keys, from the previous catalogs and then from upstream's), `vp run icons:export` and `icons:export:android` (needs Xcode's Icon Composer), `c9n-work.mjs mac-icons`, `vp fmt` on the changed files, then `check` and `i18n-audit`.
 
 `i18n-audit` covers strings whose English only changed by the rename. Copy that `applyTargetedEdits` rewords (the guest-links description) starts untranslated; it needs a translator.
 

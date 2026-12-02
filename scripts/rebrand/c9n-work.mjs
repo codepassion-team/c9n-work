@@ -672,6 +672,26 @@ function applyTargetedEdits() {
   edit("scripts/build-desktop-artifact.ts", [
     [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
   ]);
+  // Upstream's CI runs on Blacksmith machines; ours on GitHub's ubuntu-24.04 (see RUNNER_LABELS),
+  // where scripts/knip-check.test.ts (four real Knip runs) took 79 s under the parallel suite and
+  // 7.6 s alone. Per-test timeouts are linted out upstream, so the root project ceiling grows.
+  edit("vite.config.ts", [
+    [`    testTimeout: 60_000,\n    allowOnly`, `    testTimeout: 240_000,\n    allowOnly`],
+  ]);
+  // Same runners: threadRequests.test.ts's megabyte case takes 0.65 s here, over 5 s there.
+  edit("packages/client-runtime/vite.config.ts", [
+    [
+      `    environment: "node",\n    include: ["src/**/*.test.ts"],`,
+      `    environment: "node",\n    include: ["src/**/*.test.ts"],\n    testTimeout: 30_000,`,
+    ],
+  ]);
+  // Same runners: the Test job passed every test but ran out of upstream's 10 minutes.
+  edit(".github/workflows/ci.yml", [
+    [
+      "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n",
+      "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 25\n",
+    ],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],
@@ -943,9 +963,39 @@ function saveI18nSidecar() {
   NodeFS.writeFileSync(SIDECAR, JSON.stringify(sidecar));
 }
 
-function remapI18n() {
+// Upstream's catalogs as a second source: a key an earlier rebrand renamed (often only its
+// $context) has no translation left here to carry over, but upstream still has it.
+function upstreamCatalogs(ref) {
+  const show = (file) =>
+    JSON.parse(
+      NodeChildProcess.execFileSync("git", ["show", `${ref}:${file}`], {
+        cwd: ROOT,
+        maxBuffer: 1 << 28,
+      }).toString(),
+    );
+  const catalogs = {};
+  for (const dir of CATALOG_DIRS) {
+    const locales = {};
+    for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
+      if (file === "en.json" || !file.endsWith(".json")) continue;
+      try {
+        locales[file] = show(`${dir}/${file}`);
+      } catch {}
+    }
+    catalogs[dir] = { english: show(`${dir}/en.json`), locales };
+  }
+  return catalogs;
+}
+
+function remapI18n(ref) {
   if (!NodeFS.existsSync(SIDECAR)) throw new Error("run `apply` before `i18n-remap`");
-  const sidecar = JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8"));
+  const report = remapFrom(JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8")));
+  if (ref) report.push(...remapFrom(upstreamCatalogs(ref)).map((line) => `${ref}: ${line}`));
+  NodeFS.rmSync(SIDECAR);
+  console.log(report.join("\n"));
+}
+
+function remapFrom(sidecar) {
   const report = [];
   for (const dir of CATALOG_DIRS) {
     const english = readJson(`${dir}/en.json`);
@@ -957,10 +1007,11 @@ function remapI18n() {
       const oldLocale = old.locales[file] ?? {};
       const byEnglish = new Map();
       for (const key of vanished) {
-        const text = JSON.stringify(old.english[key]);
-        const translated = oldLocale[key];
-        if (translated === undefined || JSON.stringify(translated) === text) continue;
-        byEnglish.set(text, [...(byEnglish.get(text) ?? []), JSON.stringify(translated)]);
+        const text = rebrandText(JSON.stringify(old.english[key]));
+        if (oldLocale[key] === undefined) continue;
+        const translated = rebrandText(JSON.stringify(oldLocale[key]));
+        if (translated === text) continue;
+        byEnglish.set(text, [...(byEnglish.get(text) ?? []), translated]);
       }
       let restored = 0;
       let ambiguous = 0;
@@ -978,8 +1029,7 @@ function remapI18n() {
       report.push(`${dir}/${file}: restored ${restored}, ambiguous ${ambiguous}`);
     }
   }
-  NodeFS.rmSync(SIDECAR);
-  console.log(report.join("\n"));
+  return report;
 }
 
 function apply() {
@@ -1174,7 +1224,7 @@ function contextBudget() {
 const command = process.argv[2];
 if (command === "mac-icons") await macIcons();
 else if (command === "apply") apply();
-else if (command === "i18n-remap") remapI18n();
+else if (command === "i18n-remap") remapI18n(process.argv[3]);
 else if (command === "check") check();
 else if (command === "context-budget") contextBudget();
 else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");
