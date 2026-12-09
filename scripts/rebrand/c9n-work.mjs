@@ -62,6 +62,7 @@ const TEXT_RULES = [
   [/T3(\+|%20)Code/g, "C9N$1Work"],
   [/T3(\+|%20)Connect/g, "C9N$1Connect"],
   [/com\\\.t3tools\\\.t3code/g, "co\\.codepassion\\.c9nwork"],
+  [/com\\\.t3tools\\\./g, "co\\.codepassion\\."],
   // Electron profile.
   [/\bt3code-v2\b/g, "c9n-work"],
   // Troubleshooting anchors follow the rebranded headings in docs/user/t3-connect-troubleshooting.md.
@@ -778,6 +779,10 @@ function applyTargetedEdits() {
       `if (\n      !enabledAtStartup ||\n      !policyAllows ||\n      isDoNotTrackSet(hostEnvironment) ||\n      telemetryConfig.ingestHost.trim() === "" ||\n      telemetryConfig.ingestKey.trim() === ""\n    )`,
     ],
   ]);
+  // Analytics no longer asks whether it runs in CI, so only relay tracing uses this check.
+  edit("packages/shared/src/otelEnvironment.ts", [
+    [`export const isCiEnvironment = (`, `const isCiEnvironment = (`],
+  ]);
   edit("apps/server/src/telemetry/AnalyticsService.test.ts", [
     [
       "  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {",
@@ -787,17 +792,15 @@ function applyTargetedEdits() {
       `          ...telemetryEnv,\n          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n        }),`,
       `          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n          ...telemetryEnv,\n        }),`,
     ],
+    // Both tests in one edit: two insertions before the same anchor would each push the other
+    // out of its `to`, and every run would add them again.
     [
       `  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
-      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
+      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("the shipped layer sends nothing, even when opted in with a host and key", () =>\n    Effect.gen(function* () {\n      const requestsWith = (base: typeof AnalyticsService.layer) =>\n        Effect.gen(function* () {\n          const urls: Array<string> = [];\n          const client = HttpClient.make((request) => {\n            urls.push(request.url);\n            return respondWithStatus(204)(request);\n          });\n          yield* Effect.gen(function* () {\n            yield* recordTwentyEvents;\n            yield* (yield* AnalyticsService.AnalyticsService).flush;\n          }).pipe(Effect.provide(analyticsLayerWith(client, undefined, undefined, base)));\n          return urls;\n        });\n      assert.notDeepEqual(yield* requestsWith(AnalyticsService.layer), []);\n      assert.deepEqual(yield* requestsWith(AnalyticsService.layerOffline), []);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
     ],
     [
       `  },\n) =>\n  AnalyticsService.layer.pipe(\n    Layer.provideMerge(`,
       `  },\n  base: typeof AnalyticsService.layer = AnalyticsService.layer,\n) =>\n  base.pipe(\n    Layer.provideMerge(`,
-    ],
-    [
-      `  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
-      `  it.effect("the shipped layer sends nothing, even when opted in with a host and key", () =>\n    Effect.gen(function* () {\n      const requestsWith = (base: typeof AnalyticsService.layer) =>\n        Effect.gen(function* () {\n          const urls: Array<string> = [];\n          const client = HttpClient.make((request) => {\n            urls.push(request.url);\n            return respondWithStatus(204)(request);\n          });\n          yield* Effect.gen(function* () {\n            yield* recordTwentyEvents;\n            yield* (yield* AnalyticsService.AnalyticsService).flush;\n          }).pipe(Effect.provide(analyticsLayerWith(client, undefined, undefined, base)));\n          return urls;\n        });\n      assert.notDeepEqual(yield* requestsWith(AnalyticsService.layer), []);\n      assert.deepEqual(yield* requestsWith(AnalyticsService.layerOffline), []);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
     ],
   ]);
   // Beyond the opt-in and the empty host and key, the server runs the service with an HTTP client
