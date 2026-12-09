@@ -86,6 +86,10 @@ export const MAX_REPORTS_PER_TURN = 3;
 // Reports from no turn, such as `c9n-work feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
+// One machine sends a problem (a subject and the failed call it follows) once in this long, so a
+// day's reports of a problem count machines. Repeats are kept here and not sent.
+export const REPEAT_REPORT_WINDOW_HOURS = 24;
+
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
   "FeedbackLimitError",
   { scope: Schema.Literals(["turn", "hour", "cards"]) },
@@ -125,8 +129,8 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `c9n-work feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "c9n-work feedback cli";
 
-/** Listed `c9n-work` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+/** Listed `c9n-work` command paths a report may name. */
+const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work",
   "c9n-work help",
   "c9n-work serve",
@@ -146,6 +150,7 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work auth session list",
   "c9n-work auth session revoke",
   "c9n-work environment",
+  "c9n-work environment name",
   "c9n-work environment link",
   "c9n-work environment list",
   "c9n-work environment unlink",
@@ -205,15 +210,15 @@ export const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work connect login",
   "c9n-work connect logout",
   "c9n-work connect publish",
+  "c9n-work connect request",
+  "c9n-work connect request status",
+  "c9n-work connect request cancel",
   "c9n-work connect status",
   "c9n-work connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
-
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact C9N Work tool name, the c9n-work command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for C9N Work tools it keeps out of Code Mode.
@@ -230,9 +235,13 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
-/** The stored subject, or undefined when the value names no C9N Work tool, `c9n-work` command, or `general`. */
+/**
+ * The stored subject: a C9N Work tool, a `c9n-work` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general" || T3_CLI_COMMANDS.includes(subject)) return subject;
-  return resolveT3ToolName(subject, toolNames);
+  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveT3ToolName(subject, toolNames) ?? "general";
 };

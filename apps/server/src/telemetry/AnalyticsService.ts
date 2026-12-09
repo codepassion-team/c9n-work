@@ -97,7 +97,7 @@ const WSL_DISTRO_FAMILIES = [
   ["docker-desktop", "docker-desktop"],
 ] as const;
 
-export const wslDistroFamily = (distroName: string): string | undefined => {
+const wslDistroFamily = (distroName: string): string | undefined => {
   const name = distroName.trim().toLowerCase();
   if (name === "") return undefined;
   return WSL_DISTRO_FAMILIES.find(([prefix]) => name.startsWith(prefix))?.[1] ?? "other";
@@ -419,3 +419,15 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(AnalyticsService, make);
+
+// C9N Work sends no product analytics: every request is answered here and none reaches the network.
+export const layerOffline = layer.pipe(
+  Layer.provide(
+    Layer.succeed(
+      HttpClient.HttpClient,
+      HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),
+      ),
+    ),
+  ),
+);

@@ -415,6 +415,15 @@ const SCHEME_EDITS = {
   "scripts/build-desktop-artifact.ts": [
     [`schemes: ["t3code", "t3code-dev"]`, `schemes: ["c9n", "c9n-dev"]`],
   ],
+  "apps/mobile-nitro/src/navigation/appLinks.ts": [
+    [
+      "/** Custom schemes (`t3nitro`, `t3nitro-dev`, `t3code`, `t3code-dev`, `t3code-preview`) and hosted universal links. */\nconst APP_SCHEME = /^(?:t3nitro(?:-dev)?|t3code(?:-dev|-preview)?):\\/*/i;",
+      "/** Custom schemes (`t3nitro`, `t3nitro-dev`, `c9n`, `c9n-dev`, `c9n-preview`) and hosted universal links. */\nconst APP_SCHEME = /^(?:t3nitro(?:-dev)?|c9n(?:-dev|-preview)?):\\/*/i;",
+    ],
+  ],
+  "packages/shared/src/providerAuthReturnUrl.test.ts": [
+    [`it.each(["t3code"])`, `it.each(["c9n", "c9n-dev"])`],
+  ],
   "apps/desktop/scripts/electron-launcher.mjs": [
     [`isDevelopment ? ["t3code-dev"] : ["t3code"]`, `isDevelopment ? ["c9n-dev"] : ["c9n"]`],
   ],
@@ -431,9 +440,6 @@ const SCHEME_EDITS = {
   "packages/shared/src/promptLinks.ts": [
     [`APP_SCHEME = /^t3code(?:-[a-z]+)?:$/`, `APP_SCHEME = /^c9n(?:-[a-z]+)?:$/`],
     [`scheme = "t3code"`, `scheme = "c9n"`],
-  ],
-  "packages/shared/src/providerAuthReturnUrl.test.ts": [
-    [`it.each(["t3code", "t3code-dev"])`, `it.each(["c9n", "c9n-dev"])`],
   ],
   // Relaunch drops the link that launched it, matching the scheme case-insensitively.
   "apps/desktop/src/app/DesktopLifecycle.test.ts": [[`"T3CODE://pair`, `"C9N://pair`]],
@@ -518,11 +524,14 @@ const COMMAND_FILES = {
   "apps/server/src/feedback/FeedbackReport.ts": /T3_PREFIX = /,
   "apps/server/src/cli/feedback.test.ts": NPM_PACKAGE_LINE,
   "apps/server/src/feedback/FeedbackService.test.ts": NPM_PACKAGE_LINE,
+  "apps/server/src/feedback/FeedbackReport.test.ts": NPM_PACKAGE_LINE,
   "apps/server/src/cli/workflow.test.ts": NPM_PACKAGE_LINE,
 };
 
 function applyCommandRename() {
   for (const [file, keep] of Object.entries(COMMAND_FILES)) {
+    // Upstream prunes tests; a missing test has nothing left to rename. Missing source still fails.
+    if (/\.test\.tsx?$/.test(file) && !NodeFS.existsSync(NodePath.join(ROOT, file))) continue;
     const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
     const next = text
       .split("\n")
@@ -726,14 +735,6 @@ function applyTargetedEdits() {
       "/tag/c9n-work-v${encodeURIComponent(normalizedVersion)}",
     ],
   ]);
-  edit("apps/web/src/components/desktopUpdate.logic.test.ts", [
-    [`"falls back to upstream for`, `"falls back to C9N Work for`],
-    [`"https://github.com/pingdotgg/t3code/releases",`, `"https://${OWN_REPOSITORY}/releases",`],
-    [
-      `"https://github.com/pingdotgg/t3code/releases/tag/v1.2.3",`,
-      `"https://${OWN_REPOSITORY}/releases/tag/c9n-work-v1.2.3",`,
-    ],
-  ]);
   // Builds are unsigned, so macOS refuses an in-app install (Squirrel.Mac checks the signature).
   // Every Download (sidebar, Settings, update-everything) goes through downloadLocalUpdate, which
   // opens the newest release page instead; installing stays by hand.
@@ -752,12 +753,6 @@ function applyTargetedEdits() {
     [
       `    if (response === 0) yield* updates.download;`,
       `    if (response === 0) {\n      yield* Effect.promise(() =>\n        Electron.shell\n          .openExternal("https://${OWN_REPOSITORY}/releases/latest")\n          .then(\n            () => undefined,\n            () => undefined,\n          ),\n      );\n    }`,
-    ],
-  ]);
-  edit("apps/web/src/components/GitHubStarPrompt.test.ts", [
-    [
-      `toHaveBeenCalledWith("https://github.com/pingdotgg/t3code")`,
-      `toHaveBeenCalledWith("https://${OWN_REPOSITORY}")`,
     ],
   ]);
   // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
@@ -793,8 +788,30 @@ function applyTargetedEdits() {
       `          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n          ...telemetryEnv,\n        }),`,
     ],
     [
-      `  it.effect("drops a batch the endpoint rejects without sending it again", () =>`,
-      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("drops a batch the endpoint rejects without sending it again", () =>`,
+      `  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
+      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
+    ],
+    [
+      `  },\n) =>\n  AnalyticsService.layer.pipe(\n    Layer.provideMerge(`,
+      `  },\n  base: typeof AnalyticsService.layer = AnalyticsService.layer,\n) =>\n  base.pipe(\n    Layer.provideMerge(`,
+    ],
+    [
+      `  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
+      `  it.effect("the shipped layer sends nothing, even when opted in with a host and key", () =>\n    Effect.gen(function* () {\n      const requestsWith = (base: typeof AnalyticsService.layer) =>\n        Effect.gen(function* () {\n          const urls: Array<string> = [];\n          const client = HttpClient.make((request) => {\n            urls.push(request.url);\n            return respondWithStatus(204)(request);\n          });\n          yield* Effect.gen(function* () {\n            yield* recordTwentyEvents;\n            yield* (yield* AnalyticsService.AnalyticsService).flush;\n          }).pipe(Effect.provide(analyticsLayerWith(client, undefined, undefined, base)));\n          return urls;\n        });\n      assert.notDeepEqual(yield* requestsWith(AnalyticsService.layer), []);\n      assert.deepEqual(yield* requestsWith(AnalyticsService.layerOffline), []);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
+    ],
+  ]);
+  // Beyond the opt-in and the empty host and key, the server runs the service with an HTTP client
+  // that answers every request itself, so no setting can make analytics reach the network.
+  edit("apps/server/src/telemetry/AnalyticsService.ts", [
+    [
+      `export const layer = Layer.effect(AnalyticsService, make);`,
+      `export const layer = Layer.effect(AnalyticsService, make);\n\n// C9N Work sends no product analytics: every request is answered here and none reaches the network.\nexport const layerOffline = layer.pipe(\n  Layer.provide(\n    Layer.succeed(\n      HttpClient.HttpClient,\n      HttpClient.make((request) =>\n        Effect.succeed(HttpClientResponse.fromWeb(request, new Response(null, { status: 204 }))),\n      ),\n    ),\n  ),\n);`,
+    ],
+  ]);
+  edit("apps/server/src/server.ts", [
+    [
+      `Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),`,
+      `Layer.provideMerge(AnalyticsService.layerOffline.pipe(Layer.provide(ManagedPolicy.layer))),`,
     ],
   ]);
   // C9N Connect (sign-in through Clerk, the relay) runs on upstream's servers. Without a Clerk
@@ -822,8 +839,8 @@ function applyTargetedEdits() {
   ]);
   edit("apps/web/src/components/settings/SettingsPanels.tsx", [
     [
-      `"How we handle your data, including the pseudonymous product usage data C9N Work collects."`,
-      `"How we handle your data. C9N Work sends no product usage data unless you turn it on."`,
+      "gt`How we handle your data, including the pseudonymous product usage data C9N Work collects.`",
+      "gt`How we handle your data. C9N Work sends no product usage data unless you turn it on.`",
     ],
   ]);
   edit("apps/web/src/legalLinks.ts", [
@@ -838,10 +855,6 @@ function applyTargetedEdits() {
       `NodePath.join(cacheRoot, "t3code", "compile-cache")`,
       `NodePath.join(cacheRoot, "c9n-work", "compile-cache")`,
     ],
-  ]);
-  edit("apps/server/src/cliCompileCache.test.ts", [
-    [`/cache/t3code/compile-cache`, `/cache/c9n-work/compile-cache`],
-    [`"t3 __service-launcher [flags]"`, `"${CLI} __service-launcher [flags]"`],
   ]);
   edit("apps/server/src/cli/pair.ts", [[`() => "t3 pair")`, `() => "${CLI} pair")`]]);
   edit("apps/server/src/cli/thread.ts", [[`?? "t3 thread cli"`, `?? "${CLI} thread cli"`]]);
@@ -868,9 +881,6 @@ function applyTargetedEdits() {
   edit("apps/server/src/terminal/Manager.ts", [
     [`TERM_PROGRAM = "t3code"`, `TERM_PROGRAM = "c9n-work"`],
   ]);
-  edit("apps/server/src/terminal/Manager.test.ts", [
-    [`TERM_PROGRAM: "t3code"`, `TERM_PROGRAM: "c9n-work"`],
-  ]);
   edit("apps/web/src/components/GitHubStarPrompt.tsx", [
     [`REPOSITORY = "pingdotgg/t3code"`, `REPOSITORY = "codepassion-team/c9n-work"`],
   ]);
@@ -887,12 +897,6 @@ function applyTargetedEdits() {
     [`it.effect.each(["t3code", `, `it.effect.each(["c9n-work-legacy", `],
   ]);
   edit("apps/server/src/device/sshDeviceScript.test.ts", [[`".t3/device/`, `".c9n-work/device/`]]);
-  edit("apps/server/src/cli/config.test.ts", [
-    [`path.join(home, ".t3")`, `path.join(home, ".c9n-work")`],
-  ]);
-  edit("apps/server/src/cli/theme.test.ts", [
-    [`NodePath.join(home, ".t3", `, `NodePath.join(home, ".c9n-work", `],
-  ]);
   edit("apps/server/src/cli/app.test.ts", [
     [`NodePath.join(root, ".t3")`, `NodePath.join(root, ".c9n-work")`],
   ]);
