@@ -107,7 +107,16 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       defaultId: 0,
       cancelId: 1,
     });
-    if (response === 0) yield* updates.download;
+    if (response === 0) {
+      yield* Effect.promise(() =>
+        Electron.shell
+          .openExternal("https://github.com/codepassion-team/c9n-work/releases/latest")
+          .then(
+            () => undefined,
+            () => undefined,
+          ),
+      );
+    }
   } else if (updateState.status === "downloading") {
     yield* electronDialog.showMessageBox({
       type: "info",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Re-applies the C9N Work rebrand on top of upstream t3code; idempotent.
-// Commands: apply, i18n-remap, check, mac-icons, i18n-audit [ref]. Order: scripts/rebrand/README.md.
+// Commands: apply, i18n-remap, check, mac-icons, i18n-audit [ref], merge-latest-mac. Order: scripts/rebrand/README.md.
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -720,13 +720,38 @@ function applyTargetedEdits() {
       `DEFAULT_DESKTOP_RELEASE_REPOSITORY = "pingdotgg/t3code"`,
       `DEFAULT_DESKTOP_RELEASE_REPOSITORY = "codepassion-team/c9n-work"`,
     ],
+    // Our release tags are c9n-work-v<version>.
+    [
+      "/tag/v${encodeURIComponent(normalizedVersion)}",
+      "/tag/c9n-work-v${encodeURIComponent(normalizedVersion)}",
+    ],
   ]);
   edit("apps/web/src/components/desktopUpdate.logic.test.ts", [
     [`"falls back to upstream for`, `"falls back to C9N Work for`],
     [`"https://github.com/pingdotgg/t3code/releases",`, `"https://${OWN_REPOSITORY}/releases",`],
     [
       `"https://github.com/pingdotgg/t3code/releases/tag/v1.2.3",`,
-      `"https://${OWN_REPOSITORY}/releases/tag/v1.2.3",`,
+      `"https://${OWN_REPOSITORY}/releases/tag/c9n-work-v1.2.3",`,
+    ],
+  ]);
+  // Builds are unsigned, so macOS refuses an in-app install (Squirrel.Mac checks the signature).
+  // Every Download (sidebar, Settings, update-everything) goes through downloadLocalUpdate, which
+  // opens the newest release page instead; installing stays by hand.
+  edit("apps/web/src/components/sidebar/SidebarUpdatePill.tsx", [
+    [
+      `  {\n    notifyDownloaded,\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<boolean> {\n  try {\n    const result = await bridge.downloadUpdate();\n    if (result.completed && notifyDownloaded) {\n      showDesktopUpdateDownloadedToast(bridge, result.state);\n    }\n    const actionError = shouldToastDesktopUpdateActionResult(result)\n      ? getDesktopUpdateActionError(result)\n      : null;\n    if (actionError) reportError(m(msg("Could not download update")), actionError);\n    return result.completed;\n  } catch (error) {`,
+      `  {\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<boolean> {\n  try {\n    await bridge.openExternal(\`\${getDesktopUpdateReleaseHistoryUrl()}/latest\`);\n    return false;\n  } catch (error) {`,
+    ],
+    [
+      `  getDesktopUpdateInstallConfirmationMessage,\n  installDesktopUpdate,`,
+      `  getDesktopUpdateInstallConfirmationMessage,\n  getDesktopUpdateReleaseHistoryUrl,\n  installDesktopUpdate,`,
+    ],
+  ]);
+  // The app menu's Check for Updates… does the same from the main process.
+  edit("apps/desktop/src/window/DesktopApplicationMenu.ts", [
+    [
+      `    if (response === 0) yield* updates.download;`,
+      `    if (response === 0) {\n      yield* Effect.promise(() =>\n        Electron.shell\n          .openExternal("https://${OWN_REPOSITORY}/releases/latest")\n          .then(\n            () => undefined,\n            () => undefined,\n          ),\n      );\n    }`,
     ],
   ]);
   edit("apps/web/src/components/GitHubStarPrompt.test.ts", [
@@ -989,18 +1014,32 @@ function upstreamCatalogs(ref) {
 
 function remapI18n(ref) {
   if (!NodeFS.existsSync(SIDECAR)) throw new Error("run `apply` before `i18n-remap`");
-  const report = remapFrom(JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8")));
-  if (ref) report.push(...remapFrom(upstreamCatalogs(ref)).map((line) => `${ref}: ${line}`));
+  const report = remapFrom(JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8")), false);
+  if (ref) report.push(...remapFrom(upstreamCatalogs(ref), true).map((line) => `${ref}: ${line}`));
   NodeFS.rmSync(SIDECAR);
   console.log(report.join("\n"));
 }
 
-function remapFrom(sidecar) {
+// oneToOne (the upstream pass): a short text such as "Plan" can mean different things, so only
+// pair an upstream key and ours when each is the only one with that English text.
+function remapFrom(sidecar, oneToOne) {
   const report = [];
   for (const dir of CATALOG_DIRS) {
     const english = readJson(`${dir}/en.json`);
     const old = sidecar[dir];
     const vanished = Object.keys(old.english).filter((key) => !(key in english));
+    const countBy = (keys, textOf) => {
+      const counts = new Map();
+      for (const key of keys) counts.set(textOf(key), (counts.get(textOf(key)) ?? 0) + 1);
+      return counts;
+    };
+    const vanishedCount = countBy(vanished, (key) => rebrandText(JSON.stringify(old.english[key])));
+    const newCount = countBy(
+      Object.keys(english).filter((key) => !(key in old.english)),
+      (key) => JSON.stringify(english[key]),
+    );
+    const unique = (text) =>
+      !oneToOne || (vanishedCount.get(text) === 1 && newCount.get(text) === 1);
     for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
       if (file === "en.json" || !file.endsWith(".json")) continue;
       const locale = readJson(`${dir}/${file}`);
@@ -1017,6 +1056,7 @@ function remapFrom(sidecar) {
       let ambiguous = 0;
       for (const [key, text] of Object.entries(english)) {
         if (key in old.english || JSON.stringify(locale[key]) !== JSON.stringify(text)) continue;
+        if (!unique(JSON.stringify(text))) continue;
         const candidates = [...new Set(byEnglish.get(JSON.stringify(text)) ?? [])];
         if (candidates.length === 1) {
           locale[key] = JSON.parse(candidates[0]);
@@ -1221,6 +1261,23 @@ function contextBudget() {
   console.log(`${file}: ${JSON.stringify(measured)}`);
 }
 
+// release-mac.sh builds arm64 and x64 separately; the update check reads one latest-mac.yml per
+// release and picks the file for its architecture from `files`.
+function mergeLatestMac(firstFile, secondFile) {
+  const [first, second] = [firstFile, secondFile].map((file) => NodeFS.readFileSync(file, "utf8"));
+  const filesBlock = /^files:\n((?: {2}.*\n)+)/m;
+  const version = (text) => /^version: (.+)$/m.exec(text)?.[1];
+  if (version(first) !== version(second)) {
+    throw new Error(`versions differ: ${version(first)} vs ${version(second)}`);
+  }
+  const [firstFiles, secondFiles] = [first, second].map((text) => {
+    const match = filesBlock.exec(text);
+    if (!match) throw new Error("latest-mac.yml has no files list");
+    return match[1];
+  });
+  process.stdout.write(first.replace(filesBlock, `files:\n${firstFiles}${secondFiles}`));
+}
+
 const command = process.argv[2];
 if (command === "mac-icons") await macIcons();
 else if (command === "apply") apply();
@@ -1228,6 +1285,7 @@ else if (command === "i18n-remap") remapI18n(process.argv[3]);
 else if (command === "check") check();
 else if (command === "context-budget") contextBudget();
 else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");
+else if (command === "merge-latest-mac") mergeLatestMac(process.argv[3], process.argv[4]);
 else {
   console.error("usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref]");
   process.exit(2);

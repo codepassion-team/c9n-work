@@ -159,7 +159,7 @@ describe("desktop update UI helpers", () => {
         "https://github.com/codepassion-team/c9n-work/releases",
       );
       expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-        "https://github.com/codepassion-team/c9n-work/releases/tag/v1.2.3",
+        "https://github.com/codepassion-team/c9n-work/releases/tag/c9n-work-v1.2.3",
       );
     },
   );

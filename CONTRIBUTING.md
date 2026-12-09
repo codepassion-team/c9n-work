@@ -44,18 +44,21 @@ Keep upstream's identifiers (`@t3tools/*`, `T3CODE_*`, code names). Renaming the
 
 ## Releasing an installer
 
-Releases are published on [GitHub Releases](https://github.com/codepassion-team/c9n-work/releases), tagged `c9n-work-v<version>-beta.<n>`. The repository is public, so anyone with the link can download them.
+Releases are published on [GitHub Releases](https://github.com/codepassion-team/c9n-work/releases), tagged `c9n-work-v<version>`, for example `c9n-work-v0.1.13-beta.4`. The repository is public, so anyone with the link can download them.
 
-**macOS** (on a Mac with Apple silicon):
+Every release needs a new version. Installed apps check the release marked **Latest** and show "update available" only when its version is newer than their own, then open its release page to download.
 
-```bash
-vp run dist:desktop:dmg:arm64   # writes release/C9N-Work-<version>-arm64.dmg
-vp run dist:desktop:dmg:x64     # Intel; needs `rustup target add x86_64-apple-darwin` and Rosetta 2
-```
+1. Create the release (`gh release create c9n-work-v<version> --latest=false ...`), so the team keeps the previous one until every file is attached.
+2. **macOS** (on a Mac with Apple silicon; Intel needs `rustup target add x86_64-apple-darwin` and Rosetta 2):
 
-**Windows**: run the **C9N Windows installer** workflow (`gh workflow run c9n-windows-installer.yml --ref <branch>`), then download the `c9n-work-windows-x64` artifact from the run.
+   ```bash
+   scripts/rebrand/release-mac.sh <version>   # both .dmg, the .zip files and latest-mac.yml in release/
+   ```
 
-Before publishing, install the build on a real machine and open it once. Attach the installers and a SHA-256 checksum to the release, and copy the install steps from the README.
+   Attach everything it lists.
+
+3. **Windows**: set `RELEASE_TAG` in `.github/workflows/c9n-windows-installer.yml` and open a PR with it. Its run builds the `.exe` with the same version and attaches the `.exe`, its blockmap, `latest.yml` and the checksum.
+4. Install a build on a real machine and open it once, then mark the release **Latest**.
 
 Neither build is signed yet: macOS needs an Apple Developer certificate and Windows needs a code-signing certificate. Until then users confirm the first launch by hand.
 
