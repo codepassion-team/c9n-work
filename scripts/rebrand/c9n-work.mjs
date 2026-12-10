@@ -568,12 +568,17 @@ const RUNNER_LABELS = [
   [/\bblacksmith-\d+vcpu-windows-2025\b/g, "windows-2025"],
 ];
 
-// pull_request_target / workflow_run workflows that hold signing, Expo and Cloudflare secrets.
+// pull_request_target / workflow_run workflows that hold signing, Expo and Cloudflare secrets,
+// plus upstream's contribution policy (PR limits, size labels, vouch list) and its Expo preview.
 // Upstream gates them on labels; here they only ever run in upstream's repository, like
 // release.yml already does, until Code Passion audits them and adds its own secrets.
 const UPSTREAM_ONLY_WORKFLOWS = [
   ".github/workflows/desktop-macos-preview-publish.yml",
   ".github/workflows/mobile-eas-preview-fork.yml",
+  ".github/workflows/mobile-eas-preview.yml",
+  ".github/workflows/pr-limits.yml",
+  ".github/workflows/pr-size.yml",
+  ".github/workflows/pr-vouch.yml",
   ".github/workflows/relay-preview-cleanup.yml",
 ];
 const UPSTREAM_ONLY = "github.repository == 'pingdotgg/t3code'";
@@ -588,13 +593,31 @@ function guardUpstreamOnlyWorkflows() {
     const guarded = blocks.map((block) => {
       if (!/^ {2}[\w-]+:$/m.test(block.split("\n")[0]) || /^ {4}needs:/m.test(block)) return block;
       if (block.includes(UPSTREAM_ONLY)) return block;
-      if (/^ {4}if: >-$/m.test(block))
-        return block.replace(/^ {4}if: >-$/m, `    if: >-\n      ${UPSTREAM_ONLY} &&`);
+      // Parenthesized: a condition that ends in `||` must not escape the guard.
+      const folded = /^ {4}if: ([>|]-?)\n((?: {6}.*\n)+)/m.exec(block);
+      if (folded)
+        return block.replace(
+          folded[0],
+          `    if: ${folded[1]}\n      ${UPSTREAM_ONLY} && (\n${folded[2]}      )\n`,
+        );
       const single = /^ {4}if: (.+)$/m.exec(block);
       if (single) return block.replace(single[0], `    if: ${UPSTREAM_ONLY} && (${single[1]})`);
-      throw new Error(`${file}: entry job without an if: ${block.split("\n")[0]}`);
+      return block.replace(/^(.*\n(?: {4}name: .*\n)?)/, `$1    if: ${UPSTREAM_ONLY}\n`);
     });
     write(file, text.slice(0, jobsAt) + guarded.join(""));
+  }
+}
+
+// Every pull_request_target run in this repository ends in startup_failure, even where the
+// job's `if` is false, so the job guard alone leaves the noise. The trigger's own comment goes
+// with it. A workflow left with no trigger keeps a manual one, which the job guard makes a no-op.
+function dropPullRequestTarget() {
+  for (const file of UPSTREAM_ONLY_WORKFLOWS) {
+    const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+    let next = text.replace(/^(?: {2}#.*\n)*  pull_request_target:\n(?: {4}.*\n)*/m, "");
+    if (/^on:\n(?! {2}\w)/m.test(next))
+      next = next.replace(/^on:\n/m, "on:\n  workflow_dispatch:\n");
+    write(file, next);
   }
 }
 
@@ -613,6 +636,7 @@ function applyTargetedEdits() {
   applyCommandRename();
   applyRunnerEdits();
   guardUpstreamOnlyWorkflows();
+  dropPullRequestTarget();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
   // keep following currentColor.
   // The brand mark keeps its exact colours, like the third-party marks.
