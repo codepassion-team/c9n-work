@@ -15,6 +15,11 @@ module.exports = async ({ appOutDir, electronPlatformName, arch, packager }) => 
     console.log("[server-compile-cache] Skipping untrusted bundle");
     return;
   }
+  // Upstream builds Windows on Linux, so its Windows releases never carry this cache either.
+  if (electronPlatformName === "win32") {
+    console.log("[server-compile-cache] Skipping Windows, matching upstream's releases");
+    return;
+  }
   const targetArch = ["ia32", "x64", "armv7l", "arm64", "universal"][arch];
   const runsWithRosetta =
     electronPlatformName === "darwin" &&
