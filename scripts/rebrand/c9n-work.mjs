@@ -776,6 +776,13 @@ function applyTargetedEdits() {
     ],
     [`const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;`, `const THREAD_SIDEBAR_MIN_WIDTH_REM = 16;`],
   ]);
+  // The sidebar tests render it at the app's default width, which now includes the rail.
+  edit("apps/web/src/components/Sidebar.browser.test.tsx", [
+    [
+      `<div className="flex w-64 min-w-0 flex-col overflow-hidden">`,
+      `<div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">`,
+    ],
+  ]);
   // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
   // only to an ingest host and key the user sets. Upstream's defaults (ingest.t3.codes and its
   // project key) are gone, so an opt-in never reaches T3. There is no C9N Work privacy policy
