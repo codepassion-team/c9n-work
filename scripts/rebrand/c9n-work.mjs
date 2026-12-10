@@ -783,6 +783,14 @@ function applyTargetedEdits() {
   edit("packages/shared/src/otelEnvironment.ts", [
     [`export const isCiEnvironment = (`, `const isCiEnvironment = (`],
   ]);
+  // Upstream packages Windows on Linux, where this cache step never runs. We package on a Windows
+  // runner, and the cache's ~75 files push the payload past the 128-file Windows limit.
+  edit("scripts/prepare-server-compile-cache.cjs", [
+    [
+      `    console.log("[server-compile-cache] Skipping untrusted bundle");\n    return;\n  }\n`,
+      `    console.log("[server-compile-cache] Skipping untrusted bundle");\n    return;\n  }\n  // Upstream builds Windows on Linux, so its Windows releases never carry this cache either.\n  if (electronPlatformName === "win32") {\n    console.log("[server-compile-cache] Skipping Windows, matching upstream's releases");\n    return;\n  }\n`,
+    ],
+  ]);
   edit("apps/server/src/telemetry/AnalyticsService.test.ts", [
     [
       "  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {",
