@@ -21,7 +21,7 @@ private final class PreviewItem: NSObject, QLPreviewItem {
   }
 }
 
-/// Quick Look over draft attachments in Caches/t3code, the root T3Platform's cache APIs use.
+/// Quick Look over draft attachments in Caches/c9n-work, the root T3Platform's cache APIs use.
 private final class CacheFilePreview: NSObject, QLPreviewControllerDataSource,
   QLPreviewControllerDelegate
 {
@@ -38,7 +38,7 @@ private final class CacheFilePreview: NSObject, QLPreviewControllerDataSource,
     guard
       let root = try? FileManager.default
         .url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
-        .appendingPathComponent("t3code", isDirectory: true),
+        .appendingPathComponent("c9n-work", isDirectory: true),
       let presenter = topViewController()
     else { return }
     let items = paths.enumerated().map { offset, path in

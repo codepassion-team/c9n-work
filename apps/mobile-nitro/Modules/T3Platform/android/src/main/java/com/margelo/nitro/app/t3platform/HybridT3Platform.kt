@@ -614,7 +614,7 @@ class HybridT3Platform : HybridT3PlatformSpec() {
       if (parts.isEmpty() || parts.any { it == "." || it == ".." }) {
         throw IllegalArgumentException("Invalid cache path $path")
       }
-      val base = File(AndroidHost.context.cacheDir, "t3code")
+      val base = File(AndroidHost.context.cacheDir, "c9n-work")
       return parts.fold(base) { acc, segment -> File(acc, segment) }
     }
 
