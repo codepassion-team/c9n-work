@@ -7080,22 +7080,22 @@
   "c65de112b48a66ed": "ペアリングリンクを追加",
   "bc8ab792af1d656f": "コンピューターで実行:",
   "0ba14e4e920cfa00": "またはデスクトップアプリをダウンロード",
-  "0e79b7a6508a6286": "次に",
-  "363b9991fa23d36b": [
-    "すでに ",
+  "7242e57661ec3034": "Install C9N Work with the download link below, then run",
+  "01e04654a4016075": [
+    "Skip the install if you already have ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n-work"
     },
-    " がある場合はインストールを省略できます。インストール後に",
+    ". If",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n-work"
     },
-    " が見つからない場合は、インストーラーが示すフォルダーを PATH に追加してください。"
+    " is not found after installing, add the folder the installer names to your PATH."
   ],
   "ba27e7c4e7a7e907": "キーボードショートカットのファイルを開けません",
   "36c667ef3056f8c7": "ファイルを開く際に不明なエラーが発生しました。",

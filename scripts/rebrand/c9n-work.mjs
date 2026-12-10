@@ -177,10 +177,10 @@ function write(file, content) {
 }
 
 // Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
-// The "already applied" test ignores whitespace: vp fmt may reflow an edit after it lands.
-// An insertion keeps `from` inside `to`, so `from` stays findable; it counts as applied once
-// `to` is there, or every run would insert it again.
-const squash = (text) => text.replace(/\s+/g, "");
+// The "already applied" test ignores whitespace and commas before a closing bracket: vp fmt may
+// reflow an edit after it lands. An insertion keeps `from` inside `to`, so `from` stays findable;
+// it counts as applied once `to` is there, or every run would insert it again.
+const squash = (text) => text.replace(/\s+/g, "").replace(/,(?=[)\]}]|$)/g, "");
 function edit(file, edits) {
   let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
   for (const [from, to] of edits) {
@@ -514,6 +514,9 @@ const COMMAND_FILES = {
   "apps/desktop/src/app/DesktopCliCommand.test.ts": null,
   "apps/web/src/components/settings/CliCommandSettingsRow.tsx": null,
   "apps/web/src/state/desktopCliCommand.ts": null,
+  // The command shown for setting up another computer.
+  "apps/web/src/components/HostedEmptyState.tsx": null,
+  "apps/web/src/components/InstallT3Commands.tsx": null,
   "apps/server/src/binCli.ts": null,
   // Tests that pin the command. Lines about the npm package (`npx t3`, `"name":"t3"`, `t3@`)
   // describe upstream's artifact and stay.
@@ -609,8 +612,116 @@ function applyRunnerEdits() {
   }
 }
 
+// T3's website serves the install scripts, download page, schema and terms; C9N Work has none of
+// them. Each link goes to this repository (its README or Releases page), or goes away.
+const OWN_HOME = `https://${OWN_REPOSITORY}`;
+const OWN_RELEASES = `${OWN_HOME}/releases`;
+function applyOwnHomeLinks() {
+  const guide = `${OWN_HOME}/blob/main/docs/user/custom-frontends.md`;
+  edit("apps/desktop/src/window/DesktopFrontendPages.ts", [
+    [
+      'export const GUIDE = "https://t3.codes/docs/custom-frontends";\nexport const TERMS = "https://t3.codes/terms-of-service#liability";',
+      `export const GUIDE = "${guide}";`,
+    ],
+    [
+      '<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>\n',
+      "",
+    ],
+  ]);
+  edit("apps/desktop/src/window/DesktopFrontendPicker.ts", [
+    ["url === Pages.GUIDE || url === Pages.TERMS", "url === Pages.GUIDE"],
+  ]);
+  edit("apps/server/src/cli/install.ts", [
+    [
+      '    const script = windows\n      ? "irm https://t3.codes/install.ps1 | iex"\n      : "curl -fsSL https://t3.codes/install.sh | sh";\n    return yield* new CliInstallError({\n      reason: `Only the standalone t3 can install itself. Use \\`${script}\\`, or Settings in the desktop app.`,',
+      `    return yield* new CliInstallError({\n      reason: "Only the standalone ${CLI} can install itself. Install the desktop app from ${OWN_RELEASES}, then use its Settings.",`,
+    ],
+  ]);
+  const preflight = [
+    [
+      "`On the server machine, install this exact CLI: \\`curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${version} sh\\`.`",
+      "`On the server machine, install C9N Work ${version} from ${OWN_RELEASES}.`",
+    ],
+    [
+      "`Check that \\`t3 --version\\` prints ${version} and that \\`which -a t3\\` lists no older t3 (such as an npm or nvm install) first, then run \\`~/.local/bin/t3 service install\\` (the installer's default path).`",
+      "`Check that \\`${CLI} --version\\` prints ${version} and that \\`which -a ${CLI}\\` lists no older ${CLI} (such as an npm or nvm install) first, then run \\`${CLI} service install\\`.`",
+    ],
+    [
+      '"Updating the desktop app does not update this CLI, and `t3 service update` only repairs the service with whichever CLI runs it."',
+      '"Updating the desktop app does not update this CLI, and `${CLI} service update` only repairs the service with whichever CLI runs it."',
+    ],
+  ];
+  // The edits above are JS template text in the source; ${CLI} and ${OWN_RELEASES} are ours.
+  edit(
+    "apps/server/src/cloud/servicePreflight.ts",
+    preflight.map(([from, to]) => [
+      from,
+      to.replace("${OWN_RELEASES}", OWN_RELEASES).replaceAll("${CLI}", CLI),
+    ]),
+  );
+  edit("apps/server/src/cloud/servicePreflight.test.ts", [
+    [
+      'expect(reason).toContain("curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=9.8.7 sh");\n  expect(reason).toContain("~/.local/bin/t3 service install");\n  expect(reason).toContain("t3 --version");\n  expect(reason).toContain("which -a t3");',
+      `expect(reason).toContain("install C9N Work 9.8.7 from ${OWN_RELEASES}");\n  expect(reason).toContain("${CLI} service install");\n  expect(reason).toContain("${CLI} --version");\n  expect(reason).toContain("which -a ${CLI}");`,
+    ],
+  ]);
+  edit("apps/server/src/project/ManagedProjectFolders.ts", [
+    ["(https://t3.codes)", `(${OWN_HOME})`],
+  ]);
+  edit("apps/web/src/branding.ts", [
+    [
+      'DESKTOP_DOWNLOAD_URL = "https://t3.codes/download"',
+      `DESKTOP_DOWNLOAD_URL = "${OWN_RELEASES}"`,
+    ],
+    [
+      '// Redirects to the App Store or Google Play to match the phone that opens it.\nexport const MOBILE_APP_URL = "https://t3.codes/mobile";',
+      `export const MOBILE_APP_URL = "${OWN_RELEASES}";`,
+    ],
+  ]);
+  edit("apps/web/src/lib/bootError.ts", [
+    ['DOWNLOAD_URL = "https://t3.codes/download"', `DOWNLOAD_URL = "${OWN_RELEASES}"`],
+    ["nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL", "DOWNLOAD_URL"],
+  ]);
+  edit("apps/web/src/components/InstallT3Commands.tsx", [
+    [
+      " * Setup steps for another computer: install `c9n-work`, then run `command`. Both installers are shown\n * because the browser showing this is often not the computer being set up.",
+      " * Setup steps for another computer: install C9N Work, then run `command`.",
+    ],
+    [
+      '      <p className="text-xs text-muted-foreground">macOS, Linux</p>\n      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />\n      <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>\n      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />\n      <p className="text-xs text-muted-foreground">\n        <T>Then</T>\n      </p>',
+      '      <p className="text-xs text-muted-foreground">\n        <T>Install C9N Work with the download link below, then run</T>\n      </p>',
+    ],
+  ]);
+  edit("packages/contracts/src/t3ProjectFile.ts", [
+    [
+      'T3_PROJECT_FILE_SCHEMA_URL = "https://t3.codes/schema/t3.json"',
+      `T3_PROJECT_FILE_SCHEMA_URL = "${OWN_HOME}/blob/main/docs/user/t3-json.md"`,
+    ],
+    [
+      "See https://t3.codes for documentation.",
+      `See ${OWN_HOME}/blob/main/docs/user/t3-json.md for documentation.`,
+    ],
+  ]);
+  // The SSH host's runtime still comes from upstream's release archives, but its install script
+  // is T3's website.
+  edit("packages/ssh/src/tunnel.ts", [
+    [
+      'install t3 %s on it with https://t3.codes/install.sh (T3CODE_VERSION=%s; T3CODE_RELEASE_BASE_URL selects a mirror).\\\\n\' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" "$T3_ARCHIVE_VERSION" "$T3_ARCHIVE_VERSION" >&2',
+      'install t3 %s on it from the release archive (T3CODE_RELEASE_BASE_URL selects a mirror).\\\\n\' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" "$T3_ARCHIVE_VERSION" >&2',
+    ],
+  ]);
+  // The identity on commits that C9N Work makes while rebasing a stack.
+  edit("packages/source-control-github/src/server/githubStackRebase.ts", [
+    ['"noreply@t3.codes"', '"noreply@github.com"'],
+  ]);
+  edit("packages/shared/src/readAloud.ts", [
+    ["such as `t3.codes/docs`", "such as `example.com/docs`"],
+  ]);
+}
+
 function applyTargetedEdits() {
   applyCommandRename();
+  applyOwnHomeLinks();
   applyRunnerEdits();
   guardUpstreamOnlyWorkflows();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
@@ -1195,12 +1306,6 @@ function applyHostedAppDefaultEdits() {
       '    `# ${name}`,\n    "",\n    "Created in [C9N Work](https://github.com/codepassion-team/c9n-work).",\n    "",\n  ].join("\\n");',
     ],
   ]);
-  edit("apps/web/src/branding.ts", [
-    [
-      'export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";\nexport const DESKTOP_DOWNLOAD_URL = "https://t3.codes/download";\n// Redirects to the App Store or Google Play to match the phone that opens it.',
-      'export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";\nexport const DESKTOP_DOWNLOAD_URL = "https://github.com/codepassion-team/c9n-work/releases/latest";\n// Redirects to the App Store or Google Play to match the phone that opens it.',
-    ],
-  ]);
   edit("apps/web/src/components/promptLinks/copyPromptLink.ts", [
     [
       "\n/** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */\nexport function promptLinkFor(",
@@ -1247,16 +1352,6 @@ function applyHostedAppDefaultEdits() {
     [
       '  readonly channel: HostedAppChannel;\n}): string {\n  const url = new URL("/__t3code/channel", configuredHostedAppUrl());\n  url.searchParams.set("channel", input.channel);',
       '  readonly channel: HostedAppChannel;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/__t3code/channel", hostedAppUrl);\n  url.searchParams.set("channel", input.channel);',
-    ],
-  ]);
-  edit("apps/web/src/lib/bootError.ts", [
-    [
-      'const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";\nconst DOWNLOAD_URL = "https://t3.codes/download";\nconst ISSUE_URL = "https://github.com/codepassion-team/c9n-work/issues/new";',
-      'const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";\nconst DOWNLOAD_URL = "https://github.com/codepassion-team/c9n-work/releases/latest";\nconst PRERELEASES_URL = "https://github.com/codepassion-team/c9n-work/releases";\nconst ISSUE_URL = "https://github.com/codepassion-team/c9n-work/issues/new";',
-    ],
-    [
-      "          link(\n            nightly ? `${DOWNLOAD_URL}?channel=nightly` : DOWNLOAD_URL,\n            nightly",
-      "          link(\n            nightly ? PRERELEASES_URL : DOWNLOAD_URL,\n            nightly",
     ],
   ]);
   edit("packages/client-runtime/src/threadReference.test.ts", [

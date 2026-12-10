@@ -1,8 +1,7 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const DOWNLOAD_URL = "https://github.com/codepassion-team/c9n-work/releases/latest";
-const PRERELEASES_URL = "https://github.com/codepassion-team/c9n-work/releases";
+const DOWNLOAD_URL = "https://github.com/codepassion-team/c9n-work/releases";
 const ISSUE_URL = "https://github.com/codepassion-team/c9n-work/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
@@ -366,7 +365,7 @@ export function showBootError(error: unknown) {
     ...(bridge
       ? [
           link(
-            nightly ? PRERELEASES_URL : DOWNLOAD_URL,
+            DOWNLOAD_URL,
             nightly
               ? "Download and reinstall the latest nightly build"
               : "Download and reinstall C9N Work",
