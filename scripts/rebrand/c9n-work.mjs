@@ -177,10 +177,10 @@ function write(file, content) {
 }
 
 // Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
-// The "already applied" test ignores whitespace: vp fmt may reflow an edit after it lands.
-// An insertion keeps `from` inside `to`, so `from` stays findable; it counts as applied once
-// `to` is there, or every run would insert it again.
-const squash = (text) => text.replace(/\s+/g, "");
+// The "already applied" test ignores whitespace and commas before a closing bracket: vp fmt may
+// reflow an edit after it lands. An insertion keeps `from` inside `to`, so `from` stays findable;
+// it counts as applied once `to` is there, or every run would insert it again.
+const squash = (text) => text.replace(/\s+/g, "").replace(/,(?=[)\]}]|$)/g, "");
 function edit(file, edits) {
   let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
   for (const [from, to] of edits) {
