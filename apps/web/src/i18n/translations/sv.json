@@ -7377,22 +7377,22 @@
   "c65de112b48a66ed": "Lägg till parkopplingslänk",
   "bc8ab792af1d656f": "Kör på din dator:",
   "0ba14e4e920cfa00": "Eller ladda ned skrivbordsappen",
-  "0e79b7a6508a6286": "Sedan",
-  "363b9991fa23d36b": [
-    "Hoppa över installationen om du redan har ",
+  "7242e57661ec3034": "Install C9N Work with the download link below, then run",
+  "01e04654a4016075": [
+    "Skip the install if you already have ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n-work"
     },
-    ". Om",
+    ". If",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n-work"
     },
-    " inte hittas efter installationen, lägg till mappen som installationsprogrammet anger i din PATH."
+    " is not found after installing, add the folder the installer names to your PATH."
   ],
   "ba27e7c4e7a7e907": "Det gick inte att öppna filen med kortkommandon",
   "36c667ef3056f8c7": "Okänt fel när filen öppnades.",
