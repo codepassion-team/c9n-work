@@ -28,13 +28,13 @@ const isProcessAlive = (pid: number): boolean => {
 
 // V1 files predate auto_vacuum, and a page backup would keep that. VACUUM INTO compacts the copy and
 // enables incremental mode, so the server can return freed pages; the worker keeps it off the event loop.
+// Changing a mode that is already on needs a write, which the read-only source refuses.
 const snapshotWorkerSource = `
 const { workerData } = require("node:worker_threads");
 const { DatabaseSync } = require("node:sqlite");
 const database = new DatabaseSync(workerData.sourcePath, { readOnly: true });
 try {
-  // Setting the mode a source already has is still a write, which a read-only connection refuses.
-  if (database.prepare("PRAGMA auto_vacuum").get().auto_vacuum !== 2) {
+  if (database.prepare("PRAGMA auto_vacuum").get().auto_vacuum === 0) {
     database.exec("PRAGMA auto_vacuum = INCREMENTAL");
   }
   database.prepare("VACUUM INTO ?").run(workerData.snapshotPath);
