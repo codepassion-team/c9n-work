@@ -7304,20 +7304,20 @@
   "c65de112b48a66ed": "Add pairing link",
   "bc8ab792af1d656f": "Run on your computer:",
   "0ba14e4e920cfa00": "Or download the desktop app",
-  "0e79b7a6508a6286": "Then",
-  "363b9991fa23d36b": [
+  "7242e57661ec3034": "Install C9N Work with the download link below, then run",
+  "01e04654a4016075": [
     "Skip the install if you already have ",
     {
       "t": "code",
       "i": 1,
-      "c": "t3"
+      "c": "c9n-work"
     },
     ". If",
     " ",
     {
       "t": "code",
       "i": 2,
-      "c": "t3"
+      "c": "c9n-work"
     },
     " is not found after installing, add the folder the installer names to your PATH."
   ],
