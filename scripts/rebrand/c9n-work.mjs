@@ -813,6 +813,66 @@ function applyTargetedEdits() {
       "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 25\n",
     ],
   ]);
+  // Passkeys serve Connect sign-in, which is off, so a signed Mac build needs no provisioning
+  // profile: without T3CODE_MACOS_PROVISIONING_PROFILE it signs with Developer ID and
+  // brand/entitlements.mac.plist (upstream's passkey entitlements minus the passkey keys).
+  edit("scripts/build-desktop-artifact.ts", [
+    [
+      `...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),`,
+      `...(signed\n        ? {\n            sign: path.join(repoRoot, "scripts/sign-macos.ts"),\n            entitlements: path.join(repoRoot, "scripts/rebrand/brand/entitlements.mac.plist"),\n          }\n        : {}),`,
+    ],
+    [
+      `    options.platform === "mac" && options.signed\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+      `    options.platform === "mac" &&\n    options.signed &&\n    loadRepoEnv({ repoRoot }).T3CODE_MACOS_PROVISIONING_PROFILE?.trim()\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+    ],
+  ]);
+  // Passkeys are off, so a signed Mac build needs no provisioning profile (see above).
+  edit(".github/workflows/release-desktop.yml", [
+    [
+      `              if ! has_all "$APPLE_TEAM_ID" "$MACOS_PROVISIONING_PROFILE"; then
+                echo "macOS signing is configured, but APPLE_TEAM_ID or MACOS_PROVISIONING_PROFILE is missing." >&2
+                exit 1
+              fi
+
+              key_path="$RUNNER_TEMP/AuthKey_\${APPLE_API_KEY_ID}.p8"
+              printf '%s' "$APPLE_API_KEY" > "$key_path"
+              export APPLE_API_KEY="$key_path"
+
+              profile_path="$RUNNER_TEMP/t3code.provisionprofile"
+              printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+              security cms -D -i "$profile_path" >/dev/null
+              export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
+              export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
+
+`,
+      `              key_path="$RUNNER_TEMP/AuthKey_\${APPLE_API_KEY_ID}.p8"
+              printf '%s' "$APPLE_API_KEY" > "$key_path"
+              export APPLE_API_KEY="$key_path"
+
+              if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then
+                if [[ -z "$APPLE_TEAM_ID" ]]; then
+                  echo "MACOS_PROVISIONING_PROFILE is set, but APPLE_TEAM_ID is missing." >&2
+                  exit 1
+                fi
+                profile_path="$RUNNER_TEMP/t3code.provisionprofile"
+                printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+                security cms -D -i "$profile_path" >/dev/null
+                export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
+                export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
+              fi
+
+`,
+    ],
+  ]);
+  // The profile is optional for us (see above), so the release doc stops listing it as required.
+  edit("docs/operations/03_release.md", [
+    [
+      `\`MACOS_PROVISIONING_PROFILE\` (base64 profile for \`co.codepassion.c9nwork\` with Associated Domains).
+- **Variables:** \`APPLE_TEAM_ID\`, optional \`CLERK_PASSKEY_RP_DOMAINS\`.`,
+      `optional \`MACOS_PROVISIONING_PROFILE\` (base64 profile for \`co.codepassion.c9nwork\` with Associated Domains; without it the build signs with \`scripts/rebrand/brand/entitlements.mac.plist\` and no passkeys).
+- **Variables:** \`APPLE_TEAM_ID\` (only with a profile), optional \`CLERK_PASSKEY_RP_DOMAINS\`.`,
+    ],
+  ]);
   edit("scripts/build-desktop-artifact.ts", [
     [`executableName: "t3code"`, `executableName: "c9n-work"`],
     [`maintainer: "T3 Tools <hello@t3.codes>"`, `maintainer: "Code Passion"`],

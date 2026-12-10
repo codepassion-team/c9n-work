@@ -15,6 +15,22 @@ scripts/rebrand/sync.sh          # apply, i18n regenerate + remap, icons, format
 
 `apply` fails loudly when an exact edit no longer matches: upstream moved that code, so update the edit in `applyTargetedEdits`.
 
+## Signing the Mac build
+
+Signing is off unless `T3CODE_DESKTOP_SIGNED=true` (local) or every secret below is set (CI, `release-desktop.yml`). Otherwise the build strips the signing variables and produces an unsigned DMG. A signed build uses `brand/entitlements.mac.plist`: upstream's entitlements without the passkey keys, so it needs no provisioning profile. CONTRIBUTING.md has the local keychain steps.
+
+Secrets for the CI path. Save adds them under Settings → Secrets and variables → Actions, once the workflows that use them have been reviewed (CONTRIBUTING.md, Security). They never go in the repository.
+
+| Name               | What it is                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CSC_LINK`         | The **Developer ID Application** certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded (`base64 -i cert.p12`). |
+| `CSC_KEY_PASSWORD` | The password chosen when exporting that `.p12`.                                                                                                     |
+| `APPLE_API_KEY`    | The App Store Connect API key (`AuthKey_<id>.p8`), pasted as its full text. Notarization uses it.                                                   |
+| `APPLE_API_KEY_ID` | The key id of that API key (the `<id>` in the file name).                                                                                           |
+| `APPLE_API_ISSUER` | The issuer id shown above the key list in App Store Connect → Users and Access → Integrations.                                                      |
+
+All five must be set; with any missing, CI builds unsigned and says so in the log. `MACOS_PROVISIONING_PROFILE` and the `APPLE_TEAM_ID` variable are optional: they only turn on upstream's passkey entitlements, which C9N Work keeps off.
+
 ## What it changes
 
 - "T3 Code", "T3 Connect", and product-shorthand "T3" in copy, prompts, tests, and docs.
