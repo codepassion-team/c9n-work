@@ -14,7 +14,7 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import {
-  hostedThreadLink,
+  copyableThreadLink,
   parseThreadLinkHref,
   type ThreadLink,
   threadLinkCandidates,
@@ -445,7 +445,7 @@ function runLinkMenuAction(
       return;
     case "copy-thread-link":
       if (target.kind === "thread") {
-        copyText(hostedThreadLink(linkedThreadRef(target.link, threadRef.environmentId)));
+        copyText(copyableThreadLink(linkedThreadRef(target.link, threadRef.environmentId)));
       }
       return;
     case "copy-full-path":

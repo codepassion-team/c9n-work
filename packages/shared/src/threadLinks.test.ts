@@ -9,6 +9,8 @@ import type { M } from "gt-i18n";
 import {
   formatThreadLink,
   guessThreadLinkRef,
+  copyableThreadLink,
+  formatHostedThreadLink,
   hostedThreadLink,
   parseThreadLinkHref,
   replaceThreadLinks,
@@ -258,9 +260,22 @@ describe("thread links", () => {
 });
 
 describe("hosted thread links", () => {
+  it("copies the app's own link, never upstream's hosted one, until a hosted app is configured", () => {
+    const thread = ref("env-1", "thread-1");
+    expect(copyableThreadLink(thread)).toBe("t3-thread://v2/env-1/thread-1");
+    expect(formatHostedThreadLink(thread, "Fix")).toBe("[Fix](t3-thread://v2/env-1/thread-1)");
+    expect(copyableThreadLink(thread, "https://hosted.example.test")).toBe(
+      "https://hosted.example.test/threads/env-1/thread-1",
+    );
+    // The bare link reads back as the same thread, and a sentence's full stop stays outside it.
+    expect(relabelThreadLinks("See t3-thread://v2/local/t1.", local, () => "New")).toBe(
+      "See [New](t3-thread://v2/local/t1).",
+    );
+  });
+
   it("escapes every id character a sentence or path could claim, and reads it back", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
-    const link = hostedThreadLink(thread);
+    const link = hostedThreadLink(thread, "https://app.t3.codes");
     expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");
     expect(parseThreadLinkHref(link)).toEqual({ ...thread, hosted: true });
     expect(hostedThreadLink(thread, "https://preview.t3.codes/")).toMatch(
@@ -268,7 +283,7 @@ describe("hosted thread links", () => {
     );
 
     const literal = ref("local", "task%3A1");
-    const literalUrl = hostedThreadLink(literal);
+    const literalUrl = hostedThreadLink(literal, "https://app.t3.codes");
     expect(literalUrl).toBe("https://app.t3.codes/threads/local/task%253A1");
     expect(threadLinkCandidates(parseThreadLinkHref(literalUrl)!, local)).toEqual([literal]);
     expect(threadLinkRefs(literalUrl, local)).toEqual([literal]);
