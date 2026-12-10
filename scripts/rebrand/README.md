@@ -21,13 +21,13 @@ Signing is off unless `T3CODE_DESKTOP_SIGNED=true` (local) or every secret below
 
 Secrets for the CI path. Save adds them under Settings → Secrets and variables → Actions, once the workflows that use them have been reviewed (CONTRIBUTING.md, Security). They never go in the repository.
 
-| Name | What it is |
-| --- | --- |
-| `CSC_LINK` | The **Developer ID Application** certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded (`base64 -i cert.p12`). |
-| `CSC_KEY_PASSWORD` | The password chosen when exporting that `.p12`. |
-| `APPLE_API_KEY` | The App Store Connect API key (`AuthKey_<id>.p8`), pasted as its full text. Notarization uses it. |
-| `APPLE_API_KEY_ID` | The key id of that API key (the `<id>` in the file name). |
-| `APPLE_API_ISSUER` | The issuer id shown above the key list in App Store Connect → Users and Access → Integrations. |
+| Name               | What it is                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CSC_LINK`         | The **Developer ID Application** certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded (`base64 -i cert.p12`). |
+| `CSC_KEY_PASSWORD` | The password chosen when exporting that `.p12`.                                                                                                     |
+| `APPLE_API_KEY`    | The App Store Connect API key (`AuthKey_<id>.p8`), pasted as its full text. Notarization uses it.                                                   |
+| `APPLE_API_KEY_ID` | The key id of that API key (the `<id>` in the file name).                                                                                           |
+| `APPLE_API_ISSUER` | The issuer id shown above the key list in App Store Connect → Users and Access → Integrations.                                                      |
 
 All five must be set; with any missing, CI builds unsigned and says so in the log. `MACOS_PROVISIONING_PROFILE` and the `APPLE_TEAM_ID` variable are optional: they only turn on upstream's passkey entitlements, which C9N Work keeps off.
 
