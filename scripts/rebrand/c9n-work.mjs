@@ -756,6 +756,33 @@ function applyTargetedEdits() {
       `    if (response === 0) {\n      yield* Effect.promise(() =>\n        Electron.shell\n          .openExternal("https://${OWN_REPOSITORY}/releases/latest")\n          .then(\n            () => undefined,\n            () => undefined,\n          ),\n      );\n    }`,
     ],
   ]);
+  // Team links rail (issue #10): a self-contained column inside the thread sidebar. Mounting it is
+  // the only upstream markup change; the sidebar grows by the rail's 2.75rem so the thread list
+  // keeps upstream's default and minimum widths.
+  edit("apps/web/src/components/Sidebar.tsx", [
+    [
+      `import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";`,
+      `import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";\nimport { TeamLinksRail } from "./sidebar/TeamLinksRail";`,
+    ],
+    [
+      `      <SidebarChromeHeader isElectron={isElectron} />\n`,
+      `      <SidebarChromeHeader isElectron={isElectron} />\n      <TeamLinksRail />\n`,
+    ],
+  ]);
+  edit("apps/web/src/components/threadSidebarWidth.ts", [
+    [
+      `const THREAD_SIDEBAR_DEFAULT_WIDTH = 16 * 16;`,
+      `const THREAD_SIDEBAR_DEFAULT_WIDTH = 19 * 16;`,
+    ],
+    [`const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;`, `const THREAD_SIDEBAR_MIN_WIDTH_REM = 16;`],
+  ]);
+  // The sidebar tests render it at the app's default width, which now includes the rail.
+  edit("apps/web/src/components/Sidebar.browser.test.tsx", [
+    [
+      `<div className="flex w-64 min-w-0 flex-col overflow-hidden">`,
+      `<div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">`,
+    ],
+  ]);
   // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
   // only to an ingest host and key the user sets. Upstream's defaults (ingest.t3.codes and its
   // project key) are gone, so an opt-in never reaches T3. There is no C9N Work privacy policy

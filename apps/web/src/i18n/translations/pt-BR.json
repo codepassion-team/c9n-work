@@ -21901,6 +21901,7 @@
       "v": "v"
     }
   ],
+  "8893b71f5c79941d": "Links da equipe",
   "bd552766bcbbe3b3": "App desktop",
   "d34613bf880c6c24": "Nada para atualizar",
   "9f1635a2f4fa4dad": [
@@ -21986,6 +21987,13 @@
   "3d9a2f6b9c114039": "Provedores",
   "f4baf8deafbb227d": "Ignorado",
   "f938bb483eb3d189": "reinicia por último",
+  "3390eb3eec989927": "Organização no GitHub",
+  "acf6b14082faec63": "Google Drive (espaço de trabalho compartilhado)",
+  "b06fac0b740a4a3e": "Wiki",
+  "35233b1f5de990c7": "Quadro do Jira",
+  "76509fd7774057e1": [["label"], ": ", ["used"], "% usado (", ["left"], "% restante)"],
+  "691f4698cc0e802f": [["window"], " ", ["used"], "% usado"],
+  "18986943ec101e60": [["provider"], ": ", ["windows"]],
   "e9fde57d730508af": "atualize o C9N Work nessa máquina",
   "4a537961b4c9ed6d": "não conectado",
   "b65827a0bb2842d9": "precisa de atualização manual",

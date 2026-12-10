@@ -884,7 +884,7 @@ describe("sidebar thread card layout", () => {
     await using screen = await render(
       <SidebarProvider>
         {/* The app sidebar's width, so crowded lines have to fit it. */}
-        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+        <div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,
@@ -1050,7 +1050,7 @@ describe("sidebar thread card layout", () => {
 
     await using screen = await render(
       <SidebarProvider>
-        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+        <div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,

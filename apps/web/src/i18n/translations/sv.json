@@ -21773,6 +21773,7 @@
       "v": "v"
     }
   ],
+  "8893b71f5c79941d": "Teamlänkar",
   "bd552766bcbbe3b3": "Skrivbordsapp",
   "d34613bf880c6c24": "Inget att uppdatera",
   "9f1635a2f4fa4dad": [
@@ -21852,6 +21853,13 @@
   "3d9a2f6b9c114039": "Leverantörer",
   "f4baf8deafbb227d": "Överhoppad",
   "f938bb483eb3d189": "startar om sist",
+  "3390eb3eec989927": "GitHub-organisation",
+  "acf6b14082faec63": "Google Drive (delad arbetsyta)",
+  "b06fac0b740a4a3e": "Wiki",
+  "35233b1f5de990c7": "Jira-tavla",
+  "76509fd7774057e1": [["label"], ": ", ["used"], " % använt (", ["left"], " % kvar)"],
+  "691f4698cc0e802f": [["window"], " ", ["used"], " % använt"],
+  "18986943ec101e60": [["provider"], ": ", ["windows"]],
   "e9fde57d730508af": "uppdatera C9N Work på den datorn",
   "4a537961b4c9ed6d": "inte ansluten",
   "b65827a0bb2842d9": "behöver uppdateras manuellt",
