@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds both macOS installers for a C9N Work release, with the in-app update check on.
-#   scripts/rebrand/release-mac.sh 0.1.13-beta.4
+#   scripts/rebrand/release-mac.sh 1.0.0-beta.6
 # Upload everything it lists to the GitHub release tagged c9n-work-v<version>.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-version="${1:?usage: release-mac.sh <version, e.g. 0.1.13-beta.4>}"
-# Each release needs its own version: installed apps only see a strictly newer one.
-export T3CODE_DESKTOP_VERSION="$version"
+# C9N Work's own version line; a borrowed T3 Code version fails here, before the long build.
+T3CODE_DESKTOP_VERSION="$(node scripts/rebrand/c9n-work.mjs release-version "${1:-}")"
+export T3CODE_DESKTOP_VERSION
 # Writes app-update.yml into the app and latest-mac.yml beside the installers.
 export T3CODE_DESKTOP_UPDATE_REPOSITORY=codepassion-team/c9n-work
 
