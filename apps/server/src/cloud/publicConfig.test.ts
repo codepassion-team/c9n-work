@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
-import { makeCloudCliOAuthConfig } from "./publicConfig.ts";
+import { hostedAppUrlConfig, makeCloudCliOAuthConfig } from "./publicConfig.ts";
 
 const provideEnv = (env: Readonly<Record<string, string>>) =>
   Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env })));
@@ -22,5 +23,15 @@ it.effect("derives direct Clerk OAuth endpoints from statically injected public 
       redirectUri: "http://127.0.0.1:34338/callback",
       scopes: ["openid", "profile", "email", "offline_access"],
     });
+  }),
+);
+
+it.effect("has no hosted app until T3CODE_HOSTED_APP_URL names one", () =>
+  Effect.gen(function* () {
+    assert.isTrue(Option.isNone(yield* hostedAppUrlConfig.pipe(provideEnv({}))));
+    const configured = yield* hostedAppUrlConfig.pipe(
+      provideEnv({ T3CODE_HOSTED_APP_URL: "https://hosted.example.test/" }),
+    );
+    assert.deepEqual(configured, Option.some("https://hosted.example.test"));
   }),
 );

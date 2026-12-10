@@ -28,7 +28,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 
-/** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */
+/** A shareable link to a prompt (through the hosted app when this build has one), or null when it cannot fit in one. */
 export function promptLinkFor(
   prompt: string,
   context?: {

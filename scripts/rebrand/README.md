@@ -15,6 +15,22 @@ scripts/rebrand/sync.sh          # apply, i18n regenerate + remap, icons, format
 
 `apply` fails loudly when an exact edit no longer matches: upstream moved that code, so update the edit in `applyTargetedEdits`.
 
+## Signing the Mac build
+
+Signing is off unless `T3CODE_DESKTOP_SIGNED=true` (local) or every secret below is set (CI, `release-desktop.yml`). Otherwise the build strips the signing variables and produces an unsigned DMG. A signed build uses `brand/entitlements.mac.plist`: upstream's entitlements without the passkey keys, so it needs no provisioning profile. CONTRIBUTING.md has the local keychain steps.
+
+Secrets for the CI path. Save adds them under Settings → Secrets and variables → Actions, once the workflows that use them have been reviewed (CONTRIBUTING.md, Security). They never go in the repository.
+
+| Name               | What it is                                                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CSC_LINK`         | The **Developer ID Application** certificate and its private key, exported from Keychain Access as a `.p12`, base64-encoded (`base64 -i cert.p12`). |
+| `CSC_KEY_PASSWORD` | The password chosen when exporting that `.p12`.                                                                                                     |
+| `APPLE_API_KEY`    | The App Store Connect API key (`AuthKey_<id>.p8`), pasted as its full text. Notarization uses it.                                                   |
+| `APPLE_API_KEY_ID` | The key id of that API key (the `<id>` in the file name).                                                                                           |
+| `APPLE_API_ISSUER` | The issuer id shown above the key list in App Store Connect → Users and Access → Integrations.                                                      |
+
+All five must be set; with any missing, CI builds unsigned and says so in the log. `MACOS_PROVISIONING_PROFILE` and the `APPLE_TEAM_ID` variable are optional: they only turn on upstream's passkey entitlements, which C9N Work keeps off.
+
 ## What it changes
 
 - "T3 Code", "T3 Connect", and product-shorthand "T3" in copy, prompts, tests, and docs.
@@ -22,6 +38,7 @@ scripts/rebrand/sync.sh          # apply, i18n regenerate + remap, icons, format
 - Bug-report and docs links in `REPOSITORY_LINK_FILES`.
 - URL schemes (`t3code://` -> `c9n://`, `SCHEME_EDITS`), the packaged app name and Keychain item (`c9n-work`), and the app-control socket directory.
 - The desktop app's own CLI command (`t3` -> `c9n-work`, `CLI` and `COMMAND_FILES`): its launcher, detection, help name and the copy about it. `c9n` is the team CLI ([codepassion-team/cli](https://github.com/codepassion-team/cli)), which runs it as `c9n work <args>`.
+- Upstream-only CI (macOS and Expo previews, relay cleanup, PR limits, PR size, PR vouch) runs only in `pingdotgg/t3code`: a `github.repository` guard on its entry jobs, and no `pull_request_target` trigger, whose runs here all end in `startup_failure`.
 - Product analytics default off, and the onboarding and Settings notices say so.
 - The mark (`brand/mark.svg`, the Code Passion submark) in the web and mobile wordmarks, the DMG backgrounds, the iOS widget, and the Icon Composer layers.
 

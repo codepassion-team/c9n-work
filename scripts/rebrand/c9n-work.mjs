@@ -571,12 +571,17 @@ const RUNNER_LABELS = [
   [/\bblacksmith-\d+vcpu-windows-2025\b/g, "windows-2025"],
 ];
 
-// pull_request_target / workflow_run workflows that hold signing, Expo and Cloudflare secrets.
+// pull_request_target / workflow_run workflows that hold signing, Expo and Cloudflare secrets,
+// plus upstream's contribution policy (PR limits, size labels, vouch list) and its Expo preview.
 // Upstream gates them on labels; here they only ever run in upstream's repository, like
 // release.yml already does, until Code Passion audits them and adds its own secrets.
 const UPSTREAM_ONLY_WORKFLOWS = [
   ".github/workflows/desktop-macos-preview-publish.yml",
   ".github/workflows/mobile-eas-preview-fork.yml",
+  ".github/workflows/mobile-eas-preview.yml",
+  ".github/workflows/pr-limits.yml",
+  ".github/workflows/pr-size.yml",
+  ".github/workflows/pr-vouch.yml",
   ".github/workflows/relay-preview-cleanup.yml",
 ];
 const UPSTREAM_ONLY = "github.repository == 'pingdotgg/t3code'";
@@ -591,13 +596,31 @@ function guardUpstreamOnlyWorkflows() {
     const guarded = blocks.map((block) => {
       if (!/^ {2}[\w-]+:$/m.test(block.split("\n")[0]) || /^ {4}needs:/m.test(block)) return block;
       if (block.includes(UPSTREAM_ONLY)) return block;
-      if (/^ {4}if: >-$/m.test(block))
-        return block.replace(/^ {4}if: >-$/m, `    if: >-\n      ${UPSTREAM_ONLY} &&`);
+      // Parenthesized: a condition that ends in `||` must not escape the guard.
+      const folded = /^ {4}if: ([>|]-?)\n((?: {6}.*\n)+)/m.exec(block);
+      if (folded)
+        return block.replace(
+          folded[0],
+          `    if: ${folded[1]}\n      ${UPSTREAM_ONLY} && (\n${folded[2]}      )\n`,
+        );
       const single = /^ {4}if: (.+)$/m.exec(block);
       if (single) return block.replace(single[0], `    if: ${UPSTREAM_ONLY} && (${single[1]})`);
-      throw new Error(`${file}: entry job without an if: ${block.split("\n")[0]}`);
+      return block.replace(/^(.*\n(?: {4}name: .*\n)?)/, `$1    if: ${UPSTREAM_ONLY}\n`);
     });
     write(file, text.slice(0, jobsAt) + guarded.join(""));
+  }
+}
+
+// Every pull_request_target run in this repository ends in startup_failure, even where the
+// job's `if` is false, so the job guard alone leaves the noise. The trigger's own comment goes
+// with it. A workflow left with no trigger keeps a manual one, which the job guard makes a no-op.
+function dropPullRequestTarget() {
+  for (const file of UPSTREAM_ONLY_WORKFLOWS) {
+    const text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
+    let next = text.replace(/^(?: {2}#.*\n)*  pull_request_target:\n(?: {4}.*\n)*/m, "");
+    if (/^on:\n(?! {2}\w)/m.test(next))
+      next = next.replace(/^on:\n/m, "on:\n  workflow_dispatch:\n");
+    write(file, next);
   }
 }
 
@@ -798,6 +821,7 @@ function applyTargetedEdits() {
   applyOwnHomeLinks();
   applyRunnerEdits();
   guardUpstreamOnlyWorkflows();
+  dropPullRequestTarget();
   // Brand placements show the official colours (the sidebar mark is set below); activity icons
   // keep following currentColor.
   // The brand mark keeps its exact colours, like the third-party marks.
@@ -886,6 +910,66 @@ function applyTargetedEdits() {
     [
       "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n",
       "    name: Test\n    needs: changes\n    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}\n    runs-on: ubuntu-24.04\n    timeout-minutes: 25\n",
+    ],
+  ]);
+  // Passkeys serve Connect sign-in, which is off, so a signed Mac build needs no provisioning
+  // profile: without T3CODE_MACOS_PROVISIONING_PROFILE it signs with Developer ID and
+  // brand/entitlements.mac.plist (upstream's passkey entitlements minus the passkey keys).
+  edit("scripts/build-desktop-artifact.ts", [
+    [
+      `...(signed ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") } : {}),`,
+      `...(signed\n        ? {\n            sign: path.join(repoRoot, "scripts/sign-macos.ts"),\n            entitlements: path.join(repoRoot, "scripts/rebrand/brand/entitlements.mac.plist"),\n          }\n        : {}),`,
+    ],
+    [
+      `    options.platform === "mac" && options.signed\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+      `    options.platform === "mac" &&\n    options.signed &&\n    loadRepoEnv({ repoRoot }).T3CODE_MACOS_PROVISIONING_PROFILE?.trim()\n      ? yield* Effect.try({\n          try: () => resolveMacPasskeySigningConfiguration(`,
+    ],
+  ]);
+  // Passkeys are off, so a signed Mac build needs no provisioning profile (see above).
+  edit(".github/workflows/release-desktop.yml", [
+    [
+      `              if ! has_all "$APPLE_TEAM_ID" "$MACOS_PROVISIONING_PROFILE"; then
+                echo "macOS signing is configured, but APPLE_TEAM_ID or MACOS_PROVISIONING_PROFILE is missing." >&2
+                exit 1
+              fi
+
+              key_path="$RUNNER_TEMP/AuthKey_\${APPLE_API_KEY_ID}.p8"
+              printf '%s' "$APPLE_API_KEY" > "$key_path"
+              export APPLE_API_KEY="$key_path"
+
+              profile_path="$RUNNER_TEMP/t3code.provisionprofile"
+              printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+              security cms -D -i "$profile_path" >/dev/null
+              export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
+              export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
+
+`,
+      `              key_path="$RUNNER_TEMP/AuthKey_\${APPLE_API_KEY_ID}.p8"
+              printf '%s' "$APPLE_API_KEY" > "$key_path"
+              export APPLE_API_KEY="$key_path"
+
+              if [[ -n "$MACOS_PROVISIONING_PROFILE" ]]; then
+                if [[ -z "$APPLE_TEAM_ID" ]]; then
+                  echo "MACOS_PROVISIONING_PROFILE is set, but APPLE_TEAM_ID is missing." >&2
+                  exit 1
+                fi
+                profile_path="$RUNNER_TEMP/t3code.provisionprofile"
+                printf '%s' "$MACOS_PROVISIONING_PROFILE" | base64 -D > "$profile_path"
+                security cms -D -i "$profile_path" >/dev/null
+                export T3CODE_APPLE_TEAM_ID="$APPLE_TEAM_ID"
+                export T3CODE_MACOS_PROVISIONING_PROFILE="$profile_path"
+              fi
+
+`,
+    ],
+  ]);
+  // The profile is optional for us (see above), so the release doc stops listing it as required.
+  edit("docs/operations/03_release.md", [
+    [
+      `\`MACOS_PROVISIONING_PROFILE\` (base64 profile for \`co.codepassion.c9nwork\` with Associated Domains).
+- **Variables:** \`APPLE_TEAM_ID\`, optional \`CLERK_PASSKEY_RP_DOMAINS\`.`,
+      `optional \`MACOS_PROVISIONING_PROFILE\` (base64 profile for \`co.codepassion.c9nwork\` with Associated Domains; without it the build signs with \`scripts/rebrand/brand/entitlements.mac.plist\` and no passkeys).
+- **Variables:** \`APPLE_TEAM_ID\` (only with a profile), optional \`CLERK_PASSKEY_RP_DOMAINS\`.`,
     ],
   ]);
   edit("scripts/build-desktop-artifact.ts", [
@@ -1187,6 +1271,362 @@ function applyTargetedEdits() {
       '  const defs = text.match(/<defs>[\\s\\S]*?<\\/defs>/)?.[0] ?? "";\n  const body = text.match(/<g [^>]*>[\\s\\S]*<\\/g>/)?.[0] ?? (text.match(/<path[^>]*\\/>/g) ?? []).join("");\n  return yield* rasterize(\n    "foreground",\n    canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),',
     ],
   ]);
+  applyHostedAppDefaultEdits();
+}
+
+// Hosted-app defaults (#16): C9N Work never contacts, or links a user to, T3's hosted services
+// unless a host of our own is configured (T3CODE_HOSTED_APP_URL, VITE_HOSTED_APP_URL).
+function applyHostedAppDefaultEdits() {
+  edit(".env.example", [
+    [
+      "\n# Optional: hosted app origin used by the CLI's out-of-band OAuth flow.\n# Defaults to https://app.t3.codes; override to test against a staging deployment.\n# T3CODE_HOSTED_APP_URL=https://nightly.app.t3.codes\n",
+      "\n# Optional: a hosted app origin of our own. Unset means no hosted app: thread links stay\n# c9n:// links and agent approval happens on the local server.\n# T3CODE_HOSTED_APP_URL=\n",
+    ],
+  ]);
+  edit(".github/workflows/release.yml", [
+    [
+      '\n          router_url="${T3CODE_WEB_ROUTER_URL:-https://app.t3.codes}"\n          if [[ "${{ needs.preflight.outputs.release_channel }}" == "stable" ]]; then',
+      '\n          if [[ -z "${T3CODE_WEB_ROUTER_URL:-}" ]]; then\n            echo "Set the T3CODE_WEB_ROUTER_URL repository variable to deploy the hosted web app; there is no default host." >&2\n            exit 1\n          fi\n          router_url="$T3CODE_WEB_ROUTER_URL"\n          if [[ "${{ needs.preflight.outputs.release_channel }}" == "stable" ]]; then',
+    ],
+    [
+      '\n          router_url="${T3CODE_WEB_ROUTER_URL:-https://app.t3.codes}"\n          latest_domain="${T3CODE_WEB_LATEST_DOMAIN:-latest.app.t3.codes}"\n          nightly_domain="${T3CODE_WEB_NIGHTLY_DOMAIN:-nightly.app.t3.codes}"\n          router_domain="${router_url#http://}"',
+      '\n          if [[ -z "${T3CODE_WEB_ROUTER_URL:-}" || -z "${T3CODE_WEB_LATEST_DOMAIN:-}" || -z "${T3CODE_WEB_NIGHTLY_DOMAIN:-}" ]]; then\n            echo "Set the T3CODE_WEB_ROUTER_URL, T3CODE_WEB_LATEST_DOMAIN and T3CODE_WEB_NIGHTLY_DOMAIN repository variables to alias the hosted web app; there is no default host." >&2\n            exit 1\n          fi\n          router_url="$T3CODE_WEB_ROUTER_URL"\n          latest_domain="$T3CODE_WEB_LATEST_DOMAIN"\n          nightly_domain="$T3CODE_WEB_NIGHTLY_DOMAIN"\n          router_domain="${router_url#http://}"',
+    ],
+  ]);
+  edit("apps/mobile-nitro/src/features/thread/MessageMarkdown.tsx", [
+    [
+      '} from "@t3tools/shared/path";\nimport {\n  hostedThreadLink,\n  parseThreadLinkHref,\n  type ThreadLink,',
+      '} from "@t3tools/shared/path";\nimport {\n  copyableThreadLink,\n  parseThreadLinkHref,\n  type ThreadLink,',
+    ],
+    [
+      '      if (target.kind === "thread") {\n        copyText(hostedThreadLink(linkedThreadRef(target.link, threadRef.environmentId)));\n      }',
+      '      if (target.kind === "thread") {\n        copyText(copyableThreadLink(linkedThreadRef(target.link, threadRef.environmentId)));\n      }',
+    ],
+  ]);
+  edit("apps/mobile-nitro/src/features/thread/Timeline.tsx", [
+    [
+      'import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";\nimport { hostedThreadLink } from "@t3tools/shared/threadLinks";\nimport { AsyncResult, Atom } from "effect/reactivity";',
+      'import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";\nimport { copyableThreadLink } from "@t3tools/shared/threadLinks";\nimport { AsyncResult, Atom } from "effect/reactivity";',
+    ],
+    [
+      '    <Pressable\n      onPress={() => openLink(hostedThreadLink(props.target))}\n      layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}',
+      '    <Pressable\n      onPress={() => openLink(copyableThreadLink(props.target))}\n      layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}',
+    ],
+  ]);
+  edit("apps/mobile/app.config.test.ts", [
+    [
+      'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\nimport { afterEach, expect, it, vi } from "vite-plus/test";',
+      'import { afterEach, expect, it, vi } from "vite-plus/test";',
+    ],
+    [
+      "  expect(config.android?.package).toBe(identifier);\n  // Copied thread links open this app only while app.t3.codes lists it.\n  const host = new URL(DEFAULT_HOSTED_APP_URL).host;\n  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);\n  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(",
+      '  expect(config.android?.package).toBe(identifier);\n  // No build claims links on upstream\'s hosted app: iOS and Android would fetch its association files.\n  expect(config.ios?.associatedDomains?.some((domain) => domain.endsWith("app.t3.codes"))).toBe(\n    false,\n  );\n  expect(config.android?.intentFilters).toBeUndefined();\n  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(',
+    ],
+    [
+      '  );\n  expect(config.android?.intentFilters?.[0]?.data).toEqual([\n    { scheme: "https", host, pathPrefix: "/threads/" },\n  ]);\n  expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);',
+      "  );\n  expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);",
+    ],
+  ]);
+  edit("apps/mobile/app.config.ts", [
+    [
+      'const variant = VARIANT_CONFIG[APP_VARIANT];\n// Copied thread links open the app. app.t3.codes/.well-known lists every variant\'s identifiers.\nconst HOSTED_APP_HOST = "app.t3.codes";\nconst iosBundleIdentifier = isIosPersonalTeamBuild',
+      "const variant = VARIANT_CONFIG[APP_VARIANT];\nconst iosBundleIdentifier = isIosPersonalTeamBuild",
+    ],
+    [
+      "      `webcredentials:${variant.relyingParty}`,\n      `applinks:${HOSTED_APP_HOST}`,\n    ],",
+      "      `webcredentials:${variant.relyingParty}`,\n    ],",
+    ],
+    [
+      '    blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],\n    intentFilters: [\n      {\n        action: "VIEW",\n        autoVerify: true,\n        data: [{ scheme: "https", host: HOSTED_APP_HOST, pathPrefix: "/threads/" }],\n        category: ["BROWSABLE", "DEFAULT"],\n      },\n    ],\n  },',
+      '    blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],\n  },',
+    ],
+  ]);
+  edit("apps/mobile/src/App.tsx", [
+    [
+      'import { pipe } from "effect/Function";\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n',
+      'import { pipe } from "effect/Function";\n',
+    ],
+    [
+      'const appLinking = {\n  prefixes: [\n    Linking.createURL("/"),\n    "c9n://",\n    "c9n-dev://",\n    "c9n-preview://",\n    DEFAULT_HOSTED_APP_URL,\n  ],\n  config: { initialRouteName: "Home" },',
+      'const appLinking = {\n  prefixes: [Linking.createURL("/"), "c9n://", "c9n-dev://", "c9n-preview://"],\n  config: { initialRouteName: "Home" },',
+    ],
+  ]);
+  edit("apps/mobile/src/features/threads/ThreadFeed.tsx", [
+    [
+      "import {\n  hasThreadLinks,\n  hostedThreadLink,\n  parseThreadLinkHref,\n  threadLinkRefs,",
+      "import {\n  hasThreadLinks,\n  copyableThreadLink,\n  parseThreadLinkHref,\n  threadLinkRefs,",
+    ],
+    [
+      "          cancelPendingWorkRowCopy();\n          copyTextWithHaptic(hostedThreadLink(thread));\n        }",
+      "          cancelPendingWorkRowCopy();\n          copyTextWithHaptic(copyableThreadLink(thread));\n        }",
+    ],
+  ]);
+  edit("apps/server/src/auth/McpOAuth.test.ts", [
+    [
+      'import * as Clock from "effect/Clock";\nimport * as Context from "effect/Context";',
+      'import * as Clock from "effect/Clock";\nimport * as ConfigProvider from "effect/ConfigProvider";\nimport * as Context from "effect/Context";',
+    ],
+    [
+      '  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,\n  linkState: EnvironmentCloudLinkStateResult,\n) =>\n  Layer.mergeAll(',
+      '  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,\n  linkState: EnvironmentCloudLinkStateResult,\n  hostedAppUrl?: string,\n) =>\n  Layer.mergeAll(',
+    ],
+    [
+      "            Layer.mock(CloudLink.CloudLink)({ linkState: () => Effect.succeed(linkState) }),\n          ),",
+      "            Layer.mock(CloudLink.CloudLink)({ linkState: () => Effect.succeed(linkState) }),\n          ),\n          Layer.provide(\n            ConfigProvider.layer(\n              ConfigProvider.fromEnv({\n                env: hostedAppUrl === undefined ? {} : { T3CODE_HOSTED_APP_URL: hostedAppUrl },\n              }),\n            ),\n          ),",
+    ],
+    [
+      '  use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,\n  linkState = notLinked,\n) =>\n  Effect.gen(function* () {',
+      '  use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,\n  linkState = notLinked,\n  hostedAppUrl?: string,\n) =>\n  Effect.gen(function* () {',
+    ],
+    [
+      "    const layerRoutes = makeLayerRoutes((auth) => {\n      routerAuth = auth;\n    }, linkState);\n    return yield* Effect.acquireUseRelease(",
+      "    const layerRoutes = makeLayerRoutes(\n      (auth) => {\n        routerAuth = auth;\n      },\n      linkState,\n      hostedAppUrl,\n    );\n    return yield* Effect.acquireUseRelease(",
+    ],
+    [
+      'it.effect(\n  "sends an app sign-in on the linked tunnel to the hosted app, and a link to its own page",\n  () =>\n    Effect.gen(function* () {\n      const handoff = (tunnelHostname: string, peerLink = false) =>\n        withRoutes(',
+      'it.effect(\n  "sends an app sign-in on the linked tunnel to the configured hosted app, and a link to its own page",\n  () =>\n    Effect.gen(function* () {\n      const handoff = (tunnelHostname: string, peerLink = false, hostedAppUrl?: string) =>\n        withRoutes(',
+    ],
+    [
+      '          { ...notLinked, linked: true, cloudUserId: "user_1", tunnelHostname },\n        );\n\n      const onTunnel = yield* handoff("box.example.ts.net");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe("https://app.t3.codes/approve-agent");\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
+      '          { ...notLinked, linked: true, cloudUserId: "user_1", tunnelHostname },\n          hostedAppUrl,\n        );\n\n      const unconfigured = yield* handoff("box.example.ts.net");\n      expect(unconfigured.location).toBe(`/connect-agent?${unconfigured.query}`);\n\n      const onTunnel = yield* handoff("box.example.ts.net", false, "https://hosted.example.test");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe(\n        "https://hosted.example.test/approve-agent",\n      );\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
+    ],
+    [
+      '\n      const elsewhere = yield* handoff("other.t3coderelay.com");\n      expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);\n      const peerLink = yield* handoff("box.example.ts.net", true);\n      expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);',
+      '\n      const elsewhere = yield* handoff(\n        "other.t3coderelay.com",\n        false,\n        "https://hosted.example.test",\n      );\n      expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);\n      const peerLink = yield* handoff("box.example.ts.net", true, "https://hosted.example.test");\n      expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);',
+    ],
+  ]);
+  edit("apps/server/src/auth/McpOAuth.ts", [
+    [
+      '} from "@t3tools/contracts";\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\nimport { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
+      '} from "@t3tools/contracts";\nimport { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
+    ],
+    [
+      '    const environmentId = yield* environment.getEnvironmentId;\n    const hostedAppUrl = yield* hostedAppUrlConfig.pipe(\n      Effect.catch((cause) =>\n        Effect.logWarning("Outside MCP clients get app.t3.codes thread links", { cause }).pipe(\n          Effect.as(DEFAULT_HOSTED_APP_URL),\n        ),',
+      '    const environmentId = yield* environment.getEnvironmentId;\n    const hostedAppUrl = Option.getOrUndefined(\n      yield* hostedAppUrlConfig.pipe(\n        Effect.catch((cause) =>\n          Effect.logWarning("Outside MCP clients get thread links the hosted app cannot open", {\n            cause,\n          }).pipe(Effect.as(Option.none<string>())),\n        ),',
+    ],
+    [
+      "                    linkExpiresAt: client.linkExpiresAt,\n                    ...(client.peerLink ? {} : { hostedAppUrl }),\n                  },",
+      "                    linkExpiresAt: client.linkExpiresAt,\n                    ...(client.peerLink || hostedAppUrl === undefined ? {} : { hostedAppUrl }),\n                  },",
+    ],
+  ]);
+  edit("apps/server/src/auth/mcpOAuthHttp.ts", [
+    [
+      '\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n\nimport * as CloudLink from "../cloud/CloudLink.ts";\nimport { agentApprovalAppUrlConfig } from "../cloud/publicConfig.ts";\nimport * as ServerEnvironment from "../environment/ServerEnvironment.ts";',
+      '\nimport * as CloudLink from "../cloud/CloudLink.ts";\nimport { hostedAppUrlConfig } from "../cloud/publicConfig.ts";\nimport * as ServerEnvironment from "../environment/ServerEnvironment.ts";',
+    ],
+    [
+      '    const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;\n    const hostedAppUrl = yield* agentApprovalAppUrlConfig.pipe(\n      Effect.orElseSucceed(() => DEFAULT_HOSTED_APP_URL),\n    );\n    // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n    const hostedApprovalUrl = (issuer: string, search: string) =>\n      cloudLink.linkState().pipe(\n        Effect.flatMap((state) =>\n          state.linked && !state.linkRevoked && state.tunnelHostname === new URL(issuer).hostname\n            ? serverEnvironment.getEnvironmentId.pipe(\n                Effect.map((environmentId) => {\n                  const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl);\n                  url.search = search;\n                  url.searchParams.set("environment", environmentId);\n                  return Option.some(url.toString());\n                }),\n              )\n            : Effect.succeedNone,\n        ),\n        Effect.orElseSucceed(Option.none),\n      );\n    const protectedResource = () =>',
+      '    const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;\n    const hostedAppUrl = yield* hostedAppUrlConfig.pipe(\n      Effect.orElseSucceed(() => Option.none<string>()),\n    );\n    // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n    // Without a hosted app of our own there is no such page, and the owner approves on this one.\n    const hostedApprovalUrl = (issuer: string, search: string) =>\n      Option.isNone(hostedAppUrl)\n        ? Effect.succeedNone\n        : cloudLink.linkState().pipe(\n            Effect.flatMap((state) =>\n              state.linked &&\n              !state.linkRevoked &&\n              state.tunnelHostname === new URL(issuer).hostname\n                ? serverEnvironment.getEnvironmentId.pipe(\n                    Effect.map((environmentId) => {\n                      const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl.value);\n                      url.search = search;\n                      url.searchParams.set("environment", environmentId);\n                      return Option.some(url.toString());\n                    }),\n                  )\n                : Effect.succeedNone,\n            ),\n            Effect.orElseSucceed(Option.none),\n          );\n    const protectedResource = () =>',
+    ],
+  ]);
+  edit("apps/server/src/cloud/CliTokenManager.ts", [
+    [
+      "  cloudCliOAuthConfig,\n  hostedAppUrlConfig,\n  type CloudCliOAuthConfig,",
+      "  cloudCliOAuthConfig,\n  requiredHostedAppUrlConfig,\n  type CloudCliOAuthConfig,",
+    ],
+    [
+      "    const metadata = yield* cloudCliOAuthConfig;\n    const hostedAppUrl = yield* hostedAppUrlConfig;\n    const { verifier, challenge, state } = yield* makePkceRequest;",
+      "    const metadata = yield* cloudCliOAuthConfig;\n    const hostedAppUrl = yield* requiredHostedAppUrlConfig;\n    const { verifier, challenge, state } = yield* makePkceRequest;",
+    ],
+  ]);
+  edit("apps/server/src/cloud/publicConfig.test.ts", [
+    [
+      'import * as Effect from "effect/Effect";\n\nimport { makeCloudCliOAuthConfig } from "./publicConfig.ts";\n',
+      'import * as Effect from "effect/Effect";\nimport * as Option from "effect/Option";\n\nimport { hostedAppUrlConfig, makeCloudCliOAuthConfig } from "./publicConfig.ts";\n',
+    ],
+    [
+      '      scopes: ["openid", "profile", "email", "offline_access"],\n    });\n  }),\n);\n',
+      '      scopes: ["openid", "profile", "email", "offline_access"],\n    });\n  }),\n);\n\nit.effect("has no hosted app until T3CODE_HOSTED_APP_URL names one", () =>\n  Effect.gen(function* () {\n    assert.isTrue(Option.isNone(yield* hostedAppUrlConfig.pipe(provideEnv({}))));\n    const configured = yield* hostedAppUrlConfig.pipe(\n      provideEnv({ T3CODE_HOSTED_APP_URL: "https://hosted.example.test/" }),\n    );\n    assert.deepEqual(configured, Option.some("https://hosted.example.test"));\n  }),\n);\n',
+    ],
+  ]);
+  edit("apps/server/src/cloud/publicConfig.ts", [
+    [
+      'import {\n  connectLoopbackRedirectUri,\n  CONNECT_OAUTH_SCOPES,\n  DEFAULT_HOSTED_APP_URL,\n} from "@t3tools/shared/connectAuth";\nimport { clerkFrontendApiUrlFromPublishableKey } from "@t3tools/shared/relayAuth";',
+      'import { connectLoopbackRedirectUri, CONNECT_OAUTH_SCOPES } from "@t3tools/shared/connectAuth";\nimport { clerkFrontendApiUrlFromPublishableKey } from "@t3tools/shared/relayAuth";',
+    ],
+    [
+      'declare const __T3CODE_BUILD_RELAY_URL__: string | undefined;\ndeclare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;\ndeclare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;',
+      "declare const __T3CODE_BUILD_RELAY_URL__: string | undefined;\ndeclare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;",
+    ],
+    [
+      '\nexport const hostedAppUrlConfig = makePublicValueConfig(\n  "T3CODE_HOSTED_APP_URL",\n  DEFAULT_HOSTED_APP_URL,\n).pipe(Config.mapEffect(validateHostedAppUrl));\n\nconst NIGHTLY_HOSTED_APP_URL = "https://nightly.app.t3.codes";\n\n/**\n * Where agent sign-ins on the C9N Connect address are approved. A nightly build defaults to the\n * nightly hosted app, which ships the same approval page; app.t3.codes serves stable.\n */\nexport const agentApprovalAppUrlConfig = makePublicValueConfig(\n  "T3CODE_HOSTED_APP_URL",\n  typeof __T3CODE_BUILD_CHANNEL__ !== "undefined" && __T3CODE_BUILD_CHANNEL__ === "nightly"\n    ? NIGHTLY_HOSTED_APP_URL\n    : DEFAULT_HOSTED_APP_URL,\n).pipe(Config.mapEffect(validateHostedAppUrl));\n',
+      '\n// C9N Work has no hosted app of its own yet, so there is no default: nothing links to or signs in\n// through one until T3CODE_HOSTED_APP_URL names it. Never default this to upstream\'s app.t3.codes.\nexport const requiredHostedAppUrlConfig = makePublicValueConfig("T3CODE_HOSTED_APP_URL", "").pipe(\n  Config.mapEffect(validateHostedAppUrl),\n);\n\n/** The hosted app, or none while T3CODE_HOSTED_APP_URL is unset. */\nexport const hostedAppUrlConfig = Config.option(requiredHostedAppUrlConfig);\n',
+    ],
+  ]);
+  edit("apps/server/src/policy/policyTemplates.ts", [
+    [
+      '        name: "remote",\n        label: "Remote: phones, other computers, app.t3.codes",\n        defaultChecked: false,',
+      '        name: "remote",\n        label: "Remote: phones and other computers",\n        defaultChecked: false,',
+    ],
+  ]);
+  edit("apps/server/src/project/ManagedProjectFolders.ts", [
+    [
+      '    `# ${name}`,\n    "",\n    "Created in [C9N Work](https://t3.codes).",\n    "",\n  ].join("\\n");',
+      '    `# ${name}`,\n    "",\n    "Created in [C9N Work](https://github.com/codepassion-team/c9n-work).",\n    "",\n  ].join("\\n");',
+    ],
+  ]);
+  edit("apps/web/src/components/promptLinks/copyPromptLink.ts", [
+    [
+      "\n/** A shareable link to a prompt on the hosted app, or null when the prompt cannot fit in one. */\nexport function promptLinkFor(",
+      "\n/** A shareable link to a prompt (through the hosted app when this build has one), or null when it cannot fit in one. */\nexport function promptLinkFor(",
+    ],
+  ]);
+  edit("apps/web/src/components/settings/SettingsPanels.tsx", [
+    [
+      "                if (value === selectedHostedAppChannel) return;\n                window.location.assign(\n                  buildHostedChannelSelectionUrl({ channel: value as HostedAppChannel }),\n                );\n              }}",
+      "                if (value === selectedHostedAppChannel) return;\n                const url = buildHostedChannelSelectionUrl({ channel: value as HostedAppChannel });\n                if (url !== null) window.location.assign(url);\n              }}",
+    ],
+  ]);
+  edit("apps/web/src/hostedPairing.test.ts", [
+    [
+      "import {\n  buildHostedPairingUrl,\n  hasHostedPairingRequest,\n  readHostedPairingRequest,",
+      "import {\n  buildHostedChannelSelectionUrl,\n  buildHostedPairingUrl,\n  configuredHostedAppUrl,\n  hasHostedPairingRequest,\n  isHostedStaticApp,\n  readHostedPairingRequest,",
+    ],
+    [
+      '        token: "pairing-token",\n        label: "Workstation",\n      }),\n    );\n',
+      '        token: "pairing-token",\n        label: "Workstation",\n      })!,\n    );\n',
+    ],
+    [
+      '    expect(url.searchParams.has("token")).toBe(false);\n    expect(url.hash).toBe("#token=pairing-token");\n  });\n});\n',
+      '    expect(url.searchParams.has("token")).toBe(false);\n    expect(url.hash).toBe("#token=pairing-token");\n  });\n\n  it("has no hosted app, and builds no link to one, until VITE_HOSTED_APP_URL names it", () => {\n    vi.stubEnv("VITE_HOSTED_APP_URL", "");\n\n    expect(configuredHostedAppUrl()).toBeUndefined();\n    expect(isHostedStaticApp(new URL("https://app.t3.codes/pair"))).toBe(false);\n    expect(buildHostedPairingUrl({ host: "https://backend.example.com", token: "t" })).toBeNull();\n    expect(buildHostedChannelSelectionUrl({ channel: "nightly" })).toBeNull();\n  });\n});\n',
+    ],
+  ]);
+  edit("apps/web/src/hostedPairing.ts", [
+    [
+      'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n\nimport { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";',
+      'import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";',
+    ],
+    [
+      "\nexport function configuredHostedAppUrl(): string {\n  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;\n}",
+      "\n/** This build's hosted app, or undefined: C9N Work has none until VITE_HOSTED_APP_URL names one. */\nexport function configuredHostedAppUrl(): string | undefined {\n  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || undefined;\n}",
+    ],
+    [
+      "\n  const hostedOrigin = originFromUrl(configuredHostedAppUrl());\n  return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;",
+      "\n  const hostedAppUrl = configuredHostedAppUrl();\n  const hostedOrigin = hostedAppUrl === undefined ? null : originFromUrl(hostedAppUrl);\n  return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;",
+    ],
+    [
+      '  readonly label?: string | null;\n}): string {\n  const url = new URL("/pair", configuredHostedAppUrl());\n  url.searchParams.set("host", input.host);',
+      '  readonly label?: string | null;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/pair", hostedAppUrl);\n  url.searchParams.set("host", input.host);',
+    ],
+    [
+      '  readonly channel: HostedAppChannel;\n}): string {\n  const url = new URL("/__t3code/channel", configuredHostedAppUrl());\n  url.searchParams.set("channel", input.channel);',
+      '  readonly channel: HostedAppChannel;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/__t3code/channel", hostedAppUrl);\n  url.searchParams.set("channel", input.channel);',
+    ],
+  ]);
+  edit("packages/client-runtime/src/threadReference.test.ts", [
+    [
+      '    });\n    // The plain text opens the thread anywhere and pastes back as the copied record\'s chip.\n    expect(target!.value).toBe("https://app.t3.codes/threads/env-1/thread-1");\n    expect(threadLinkContextReferences(target!.value, pasted!.records, () => undefined)).toEqual({',
+      "    });\n    // The plain text is the app's own link, never upstream's hosted one, and pastes back as the chip.\n    expect(target!.value).toBe(\"t3-thread://v2/env-1/thread-1\");\n    expect(threadLinkContextReferences(target!.value, pasted!.records, () => undefined)).toEqual({",
+    ],
+    [
+      "      text: `[Fix the login flow](t3-context://v1/thread/${pasted!.records[0]!.contextId})`,\n      records: pasted!.records,\n    });\n  });\n});\n",
+      '      text: `[Fix the login flow](t3-context://v1/thread/${pasted!.records[0]!.contextId})`,\n      records: pasted!.records,\n    });\n  });\n\n  it("links through the hosted app only when the build has one", () => {\n    const target = resolveThreadReferenceCopyTarget({\n      ...thread,\n      linkedPullRequestUrl: null,\n      hostedAppUrl: "https://hosted.example.test",\n    });\n\n    expect(target!.value).toBe("https://hosted.example.test/threads/env-1/thread-1");\n  });\n});\n',
+    ],
+  ]);
+  edit("packages/client-runtime/src/threadReference.ts", [
+    [
+      'import { threadContextRecord } from "@t3tools/shared/composerContextReferences";\nimport { hostedThreadLink } from "@t3tools/shared/threadLinks";\n',
+      'import { threadContextRecord } from "@t3tools/shared/composerContextReferences";\nimport { copyableThreadLink } from "@t3tools/shared/threadLinks";\n',
+    ],
+    [
+      "/**\n * A link that opens the thread from anywhere, through `hostedAppUrl`, this build's hosted app. It\n * pastes back as a chip into any composer whose agent reads that thread's machine.\n */",
+      "/**\n * A link to the thread, through `hostedAppUrl` (this build's hosted app) when it has one, else the\n * app's own link. It pastes back as a chip into any composer whose agent reads that thread's machine.\n */",
+    ],
+    [
+      '    kind: "thread",\n    value: hostedThreadLink(threadRef, hostedAppUrl),\n    description: record.title,',
+      '    kind: "thread",\n    value: copyableThreadLink(threadRef, hostedAppUrl),\n    description: record.title,',
+    ],
+    [
+      "    readonly linkedPullRequestUrl?: string | null;\n    readonly hostedAppUrl?: string;\n  },",
+      "    readonly linkedPullRequestUrl?: string | null;\n    readonly hostedAppUrl?: string | undefined;\n  },",
+    ],
+  ]);
+  edit("packages/shared/src/connectAuth.ts", [
+    [
+      '\nexport const DEFAULT_HOSTED_APP_URL = "https://app.t3.codes";\n',
+      '\n// Links pasted from upstream\'s hosted app still read as thread and prompt links. C9N Work never\n// contacts this host or writes links to it; a hosted app needs a host of our own (T3CODE_HOSTED_APP_URL).\nexport const UPSTREAM_HOSTED_APP_URL = "https://app.t3.codes";\n',
+    ],
+  ]);
+  edit("packages/shared/src/promptLinks.test.ts", [
+    [
+      '      provider: "claudeAgent",\n      model: "opus",\n    });\n    const path = promptLinkAppPath(link);',
+      '      provider: "claudeAgent",\n      model: "opus",\n      origin: "https://app.t3.codes",\n    });\n    const path = promptLinkAppPath(link);',
+    ],
+    [
+      '\n  it("opens a copied thread link in the app at that thread", () => {\n    const link = hostedThreadLink({\n      environmentId: EnvironmentId.make("env-1"),\n      threadId: ThreadId.make("mcp:1"),\n    });\n    const path = promptLinkAppPath(link);',
+      '\n  it("builds the app\'s own link until a hosted app is configured", () => {\n    expect(buildNewThreadLink({ prompt: "Fix it" })).toBe("c9n://new?prompt=Fix+it");\n  });\n\n  it("opens a copied thread link in the app at that thread", () => {\n    const link = hostedThreadLink(\n      { environmentId: EnvironmentId.make("env-1"), threadId: ThreadId.make("mcp:1") },\n      "https://app.t3.codes",\n    );\n    const path = promptLinkAppPath(link);',
+    ],
+  ]);
+  edit("packages/shared/src/promptLinks.ts", [
+    [
+      'import { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";\nimport { trimMessageText } from "./model.ts";',
+      'import { UPSTREAM_HOSTED_APP_URL } from "./connectAuth.ts";\nimport { trimMessageText } from "./model.ts";',
+    ],
+    [
+      '  readonly model?: string | null;\n  readonly origin?: string;\n}): string {\n  const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);\n  url.searchParams.set("prompt", input.prompt);',
+      '  readonly model?: string | null;\n  /** The hosted app\'s origin. Without one the link is the app\'s own `c9n://new` link. */\n  readonly origin?: string | undefined;\n}): string {\n  const url = new URL("/new", input.origin ?? "https://app.invalid");\n  url.searchParams.set("prompt", input.prompt);',
+    ],
+    [
+      '  if (input.provider && input.model) url.searchParams.set("model", input.model);\n  return url.toString();\n}',
+      '  if (input.provider && input.model) url.searchParams.set("model", input.model);\n  return input.origin ? url.toString() : promptLinkDeepLink(`/new${url.search}`);\n}',
+    ],
+    [
+      "  value: string,\n  hostedAppUrl: string = DEFAULT_HOSTED_APP_URL,\n): string | null {",
+      "  value: string,\n  hostedAppUrl: string = UPSTREAM_HOSTED_APP_URL,\n): string | null {",
+    ],
+  ]);
+  edit("packages/shared/src/threadLinks.test.ts", [
+    [
+      "  formatThreadLink,\n  guessThreadLinkRef,\n  hostedThreadLink,\n  parseThreadLinkHref,",
+      "  formatThreadLink,\n  guessThreadLinkRef,\n  copyableThreadLink,\n  formatHostedThreadLink,\n  hostedThreadLink,\n  parseThreadLinkHref,",
+    ],
+    [
+      'describe("hosted thread links", () => {\n  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread);\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
+      'describe("hosted thread links", () => {\n  it("copies the app\'s own link, never upstream\'s hosted one, until a hosted app is configured", () => {\n    const thread = ref("env-1", "thread-1");\n    expect(copyableThreadLink(thread)).toBe("t3-thread://v2/env-1/thread-1");\n    expect(formatHostedThreadLink(thread, "Fix")).toBe("[Fix](t3-thread://v2/env-1/thread-1)");\n    expect(copyableThreadLink(thread, "https://hosted.example.test")).toBe(\n      "https://hosted.example.test/threads/env-1/thread-1",\n    );\n    // The bare link reads back as the same thread, and a sentence\'s full stop stays outside it.\n    expect(relabelThreadLinks("See t3-thread://v2/local/t1.", local, () => "New")).toBe(\n      "See [New](t3-thread://v2/local/t1).",\n    );\n  });\n\n  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread, "https://app.t3.codes");\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
+    ],
+    [
+      '    const literal = ref("local", "task%3A1");\n    const literalUrl = hostedThreadLink(literal);\n    expect(literalUrl).toBe("https://app.t3.codes/threads/local/task%253A1");',
+      '    const literal = ref("local", "task%3A1");\n    const literalUrl = hostedThreadLink(literal, "https://app.t3.codes");\n    expect(literalUrl).toBe("https://app.t3.codes/threads/local/task%253A1");',
+    ],
+  ]);
+  edit("packages/shared/src/threadLinks.ts", [
+    [
+      '\nimport { DEFAULT_HOSTED_APP_URL } from "./connectAuth.ts";\nimport { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";',
+      '\nimport { UPSTREAM_HOSTED_APP_URL } from "./connectAuth.ts";\nimport { UNFINISHED_DRIVE_PATH } from "./markdownLinks.ts";',
+    ],
+    [
+      'const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;\nconst HOSTED_PREFIX = `${DEFAULT_HOSTED_APP_URL}/threads/`;\nconst HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\\\.+[A-Za-z0-9_%-]+)*";',
+      'const V2_PREFIX = `${THREAD_LINK_PROTOCOL}://v2/`;\nconst HOSTED_PREFIX = `${UPSTREAM_HOSTED_APP_URL}/threads/`;\nconst HOSTED_SEGMENT = "[A-Za-z0-9_%-]+(?:\\\\.+[A-Za-z0-9_%-]+)*";',
+    ],
+    [
+      "/** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */\nexport function hostedThreadLink(ref: ScopedThreadRef, origin = DEFAULT_HOSTED_APP_URL): string {\n  const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;",
+      "/** Opens the thread from anywhere: the hosted app offers the desktop app, the mobile app, or itself. */\nexport function hostedThreadLink(ref: ScopedThreadRef, origin: string): string {\n  const path = `/threads/${hostedSegment(ref.environmentId)}/${hostedSegment(ref.threadId)}`;",
+    ],
+    [
+      "// A Markdown destination cannot hold these verbatim. v2 ids are written unescaped, so those links\n// become hosted links, which escape; v1 ids may be escaped because their readers also try decoding.\nconst UNSAFE_HREF = /[\\s<>\\\\\\p{Cc}]/u;",
+      "// A Markdown destination cannot hold these verbatim. v2 ids are written unescaped, so those links\n// become hosted links, which escape (an encoding the app reads back, never a page it opens); v1\n// ids may be escaped because their readers also try decoding.\nconst UNSAFE_HREF = /[\\s<>\\\\\\p{Cc}]/u;",
+    ],
+    [
+      '  return environmentId.includes("/") || UNSAFE_HREF.test(environmentId + threadId)\n    ? hostedThreadLink({ environmentId, threadId })\n    : `${V2_PREFIX}${environmentId}/${threadId}`;',
+      '  return environmentId.includes("/") || UNSAFE_HREF.test(environmentId + threadId)\n    ? hostedThreadLink({ environmentId, threadId }, UPSTREAM_HOSTED_APP_URL)\n    : `${V2_PREFIX}${environmentId}/${threadId}`;',
+    ],
+    [
+      "\n/** What a person copies out of C9N Work: a Markdown link that opens the thread anywhere. */\nexport function formatHostedThreadLink(",
+      "\n/** The link to copy out of C9N Work: through the hosted app when `origin` names one, else the app's own link. */\nexport function copyableThreadLink(ref: ScopedThreadRef, origin?: string): string {\n  return origin ? hostedThreadLink(ref, origin) : threadLinkHref(ref);\n}\n\n/** What a person copies out of C9N Work: a Markdown link to the thread. */\nexport function formatHostedThreadLink(",
+    ],
+    [
+      "  origin?: string,\n): string {\n  const href = hostedThreadLink(ref, origin);\n  const cleaned = linkLabel(label);",
+      "  origin?: string,\n): string {\n  if (!origin) return formatThreadLink(ref, label);\n  const href = hostedThreadLink(ref, origin);\n  const cleaned = linkLabel(label);",
+    ],
+    [
+      "const THREAD_HREF = String.raw`t3-thread:\\/\\/v[12]\\/`;\n// Unescaped brackets end a label",
+      "const THREAD_HREF = String.raw`t3-thread:\\/\\/v[12]\\/`;\n// A bare v2 link right after `](` is a destination the Markdown parser rejected, so it stays literal.\nconst BARE_V2_LINK = String.raw`(?<!\\]\\()t3-thread:\\/\\/v2\\/${HOSTED_SEGMENT}\\/${HOSTED_SEGMENT}`;\n// Unescaped brackets end a label",
+    ],
+    [
+      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK})(?!\\.*[\\w%/?#-])`,",
+      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target.\n  // A bare v2 link is what C9N Work copies when no hosted app is set, so it reads back the same way.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK}|${BARE_V2_LINK})(?!\\.*[\\w%/?#-])`,",
+    ],
+  ]);
 }
 
 const CATALOG_DIRS = [
@@ -1336,6 +1776,14 @@ function check() {
     .filter((line) => !line.trimStart().startsWith("#") && /t3\.codes/.test(line));
   if (upstreamSettings.length > 0) {
     console.error(`.env.example points at upstream's servers:\n${upstreamSettings.join("\n")}`);
+    process.exit(1);
+  }
+  // The release workflow must not fall back to upstream's hosted app domains.
+  const workflowDefaults = (readText(".github/workflows/release.yml") ?? "")
+    .split("\n")
+    .filter((line) => /t3\.codes/.test(line) && !line.trimStart().startsWith("#"));
+  if (workflowDefaults.length > 0) {
+    console.error(`release.yml defaults to upstream's hosts:\n${workflowDefaults.join("\n")}`);
     process.exit(1);
   }
   console.log("no rebrandable T3 branding left");
