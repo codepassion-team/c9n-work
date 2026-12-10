@@ -21,7 +21,7 @@ assert.equal(steps.length, 3, "Expected both release steps and the preview step"
 const url = "https://t3code-fixture-pinglabs.vercel.app";
 const warning = 'Error while parsing config file: "/runner/t3code/pnpm-lock.yaml"';
 
-function runStep(script, stdout, exitCode = 0) {
+function runStep(script, stdout, env = {}) {
   const directory = mkdtempSync(join(tmpdir(), "t3-vercel-output-"));
   const outputFile = join(directory, "output");
   try {
@@ -43,7 +43,8 @@ function runStep(script, stdout, exitCode = 0) {
           VERCEL_PROJECT_ID: "fixture-project",
           GITHUB_OUTPUT: outputFile,
           FIXTURE_STDOUT: stdout,
-          FIXTURE_EXIT: String(exitCode),
+          FIXTURE_EXIT: "0",
+          ...env,
         },
       },
     );
@@ -58,13 +59,22 @@ function runStep(script, stdout, exitCode = 0) {
 }
 
 for (const [name, script] of steps) {
+  const env = name === "hosted web" ? { T3CODE_WEB_ROUTER_URL: "https://router.example.test" } : {};
+  if (name === "hosted web") {
+    test("hosted web: requires an explicit router URL", () => {
+      const result = runStep(script, url);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Set the T3CODE_WEB_ROUTER_URL/);
+      assert.equal(result.output, "");
+    });
+  }
   for (const [label, stdout] of [
     ["plain URL", url],
     ["lockfile warning", `${warning}\n${url}`],
     ["trailing diagnostic", `${url}\nDone`],
   ]) {
     test(`${name}: saves one deployment URL after ${label}`, () => {
-      const result = runStep(script, stdout);
+      const result = runStep(script, stdout, env);
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(
         result.output.split("\n").filter((line) => !line.startsWith("project_id=")),
