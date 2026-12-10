@@ -38,6 +38,7 @@ All five must be set; with any missing, CI builds unsigned and says so in the lo
 - Bug-report and docs links in `REPOSITORY_LINK_FILES`.
 - URL schemes (`t3code://` -> `c9n://`, `SCHEME_EDITS`), the packaged app name and Keychain item (`c9n-work`), and the app-control socket directory.
 - The desktop app's own CLI command (`t3` -> `c9n-work`, `CLI` and `COMMAND_FILES`): its launcher, detection, help name and the copy about it. `c9n` is the team CLI ([codepassion-team/cli](https://github.com/codepassion-team/cli)), which runs it as `c9n work <args>`.
+- Upstream-only CI (macOS and Expo previews, relay cleanup, PR limits, PR size, PR vouch) runs only in `pingdotgg/t3code`: a `github.repository` guard on its entry jobs, and no `pull_request_target` trigger, whose runs here all end in `startup_failure`.
 - Product analytics default off, and the onboarding and Settings notices say so.
 - The mark (`brand/mark.svg`, the Code Passion submark) in the web and mobile wordmarks, the DMG backgrounds, the iOS widget, and the Icon Composer layers.
 
