@@ -514,7 +514,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
     Promise.async {
       val bytes = withContext(Dispatchers.IO) { Base64.decode(base64, Base64.DEFAULT) }
       val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "shared-file" }
-      val dir = File(AndroidHost.context.cacheDir, "t3code/shared").apply { mkdirs() }
+      val dir = File(AndroidHost.context.cacheDir, "c9n-work/shared").apply { mkdirs() }
       val file = File(dir, safeName)
       withContext(Dispatchers.IO) { file.writeBytes(bytes) }
       suspendCancellableCoroutine { cont ->
@@ -924,7 +924,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
   override fun takePhoto(options: AttachmentPickerOptions): Promise<AttachmentPickResult> =
     Promise.async {
       if (!requestCameraPermission().await()) throw Error("Camera access was denied.")
-      val dir = File(AndroidHost.context.cacheDir, "t3code/camera").apply { mkdirs() }
+      val dir = File(AndroidHost.context.cacheDir, "c9n-work/camera").apply { mkdirs() }
       val file = File(dir, "photo-${System.currentTimeMillis()}.jpg")
       try {
         val taken = suspendCancellableCoroutine<Boolean> { cont ->

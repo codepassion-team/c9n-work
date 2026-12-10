@@ -170,7 +170,7 @@ internal object T3AndroidIncomingShareStore {
     }
 
     if (uris.isNotEmpty()) {
-      val rootDir = File(File(appContext.cacheDir, "t3code"), SHARE_REL_DIR)
+      val rootDir = File(File(appContext.cacheDir, "c9n-work"), SHARE_REL_DIR)
       pruneStaleBatches(rootDir)
       val batchDir = File(rootDir, batchId).apply { mkdirs() }
       uris.forEachIndexed { index, uri ->
@@ -242,7 +242,7 @@ internal object T3AndroidIncomingShareStore {
     val parsed = runCatching { Uri.parse(uriString) }.getOrNull() ?: return
     val path = parsed.path ?: return
     val target = File(path).canonicalFile
-    val ownedRoot = File(File(context.applicationContext.cacheDir, "t3code"), SHARE_REL_DIR).canonicalFile
+    val ownedRoot = File(File(context.applicationContext.cacheDir, "c9n-work"), SHARE_REL_DIR).canonicalFile
     val prefix = if (ownedRoot.path.endsWith(File.separator)) ownedRoot.path else ownedRoot.path + File.separator
     if (target.path.startsWith(prefix) && target.path.length > prefix.length) {
       target.delete()

@@ -420,7 +420,7 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     }
   }
 
-  /// Caches/t3code/<path>. The system may purge it, which only costs a refetch.
+  /// Caches/c9n-work/<path>. The system may purge it, which only costs a refetch.
   private static func cacheURL(_ path: String) throws -> URL {
     let components = path.split(separator: "/")
     guard !components.isEmpty, !components.contains(where: { $0 == ".." || $0 == "." }) else {
@@ -428,7 +428,7 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     }
     let base = try FileManager.default
       .url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      .appendingPathComponent("t3code", isDirectory: true)
+      .appendingPathComponent("c9n-work", isDirectory: true)
     return components.reduce(base) { $0.appendingPathComponent(String($1)) }
   }
 

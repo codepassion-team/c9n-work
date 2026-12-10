@@ -635,6 +635,80 @@ function applyRunnerEdits() {
   }
 }
 
+// State folders C9N Work writes itself: "t3code" would be T3 Code's own folder when both apps are
+// installed. Reads that import T3 Code's data (V1_PROFILE_NAMES in DesktopLegacyLocalStorage.ts)
+// keep the old name, and so do folders already on disk: nothing here moves or deletes them.
+const STATE_DIR = "c9n-work";
+function applyStateDirEdits() {
+  edit("apps/desktop/src/snapShot/KdeSnapShot.ts", [
+    [`paths.dataHome, "t3code", "kde-capture"`, `paths.dataHome, "${STATE_DIR}", "kde-capture"`],
+  ]);
+  edit("apps/desktop/src/snapShot/HyprlandSnapShot.ts", [
+    [
+      `paths.dataHome, "t3code", "hyprland-capture"`,
+      `paths.dataHome, "${STATE_DIR}", "hyprland-capture"`,
+    ],
+  ]);
+  edit("apps/desktop/src/snapShot/GnomeCaptureSetup.ts", [
+    [`dataHome, "t3code", "extension-backups"`, `dataHome, "${STATE_DIR}", "extension-backups"`],
+  ]);
+  // Sits directly in the shared application-support folder.
+  for (const file of [
+    "apps/desktop/src/backend/DesktopBackendRecoveryDirectory.ts",
+    "apps/desktop/src/backend/DesktopBackendRecovery.test.ts",
+  ]) {
+    edit(file, [[`"t3code-backend-recovery"`, `"${STATE_DIR}-backend-recovery"`]]);
+  }
+  edit("apps/desktop/src/app/DesktopObservability.ts", [
+    [`"service.namespace": "t3code"`, `"service.namespace": "${STATE_DIR}"`],
+  ]);
+  // Mobile cache root. The Android FileProvider path in file_paths.xml must match it.
+  const mobile = "apps/mobile-nitro/";
+  const swiftRoot = [
+    `.appendingPathComponent("t3code", isDirectory: true)`,
+    `.appendingPathComponent("${STATE_DIR}", isDirectory: true)`,
+  ];
+  edit(`${mobile}Modules/T3UIKit/ios/CacheFilePreview.swift`, [
+    swiftRoot,
+    ["Caches/t3code", `Caches/${STATE_DIR}`],
+  ]);
+  edit(`${mobile}Modules/T3UIKit/ios/AttachmentPicker.swift`, [
+    swiftRoot,
+    ["Caches/t3code", `Caches/${STATE_DIR}`],
+  ]);
+  edit(`${mobile}Modules/T3Platform/ios/HybridT3Platform.swift`, [
+    swiftRoot,
+    ["Caches/t3code", `Caches/${STATE_DIR}`],
+  ]);
+  const kotlinUIKit = `${mobile}Modules/T3UIKit/android/src/main/java/com/margelo/nitro/app/t3uikit/`;
+  edit(`${kotlinUIKit}AndroidUIKitHelpers.kt`, [
+    [`cacheDir, "t3code")`, `cacheDir, "${STATE_DIR}")`],
+  ]);
+  edit(`${kotlinUIKit}HybridComposerEditorView.kt`, [
+    [`cacheDir, "t3code/pasted-images"`, `cacheDir, "${STATE_DIR}/pasted-images"`],
+  ]);
+  edit(`${kotlinUIKit}HybridT3UIKit.kt`, [
+    [`cacheDir, "t3code/shared"`, `cacheDir, "${STATE_DIR}/shared"`],
+    [`cacheDir, "t3code/camera"`, `cacheDir, "${STATE_DIR}/camera"`],
+  ]);
+  const kotlinPlatform = `${mobile}Modules/T3Platform/android/src/main/java/com/margelo/nitro/app/t3platform/`;
+  edit(`${kotlinPlatform}HybridT3Platform.kt`, [
+    [`cacheDir, "t3code")`, `cacheDir, "${STATE_DIR}")`],
+  ]);
+  edit(`${kotlinPlatform}T3AndroidOSIntegrations.kt`, [
+    [`cacheDir, "t3code")`, `cacheDir, "${STATE_DIR}")`],
+  ]);
+  edit(`${mobile}android/app/src/main/res/xml/file_paths.xml`, [
+    [
+      `name="t3code_cache" path="t3code/"`,
+      `name="${STATE_DIR.replace("-", "_")}_cache" path="${STATE_DIR}/"`,
+    ],
+  ]);
+  edit(`${mobile}src/features/settings/AboutScreens.tsx`, [
+    [`"Library/Caches/t3code"`, `"Library/Caches/${STATE_DIR}"`],
+  ]);
+}
+
 // T3's website serves the install scripts, download page, schema and terms; C9N Work has none of
 // them. Each link goes to this repository (its README or Releases page), or goes away.
 const OWN_HOME = `https://${OWN_REPOSITORY}`;
@@ -812,6 +886,7 @@ function applyTargetedEdits() {
     ],
   ]);
   applySchemeEdits();
+  applyStateDirEdits();
   // Upstream builds Windows on Linux, where the server compile cache (about 40 files) cannot be
   // generated. We build on a Windows runner, which ships the cache, so the payload cap grows by it.
   edit("scripts/build-desktop-artifact.ts", [
