@@ -772,9 +772,9 @@ function applyTargetedEdits() {
   edit("apps/web/src/components/threadSidebarWidth.ts", [
     [
       `const THREAD_SIDEBAR_DEFAULT_WIDTH = 16 * 16;`,
-      `const THREAD_SIDEBAR_DEFAULT_WIDTH = 18.75 * 16;`,
+      `const THREAD_SIDEBAR_DEFAULT_WIDTH = 19 * 16;`,
     ],
-    [`const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;`, `const THREAD_SIDEBAR_MIN_WIDTH_REM = 15.75;`],
+    [`const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;`, `const THREAD_SIDEBAR_MIN_WIDTH_REM = 16;`],
   ]);
   // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
   // only to an ingest host and key the user sets. Upstream's defaults (ingest.t3.codes and its

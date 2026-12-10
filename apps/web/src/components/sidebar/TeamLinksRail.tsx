@@ -12,17 +12,24 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
-import { barColor } from "../usage/UsageLimits";
 import { TEAM_LINKS } from "./teamLinks";
-import { collectUsageRings, type UsageRing } from "./teamLinksRail.logic";
+import {
+  collectUsageRings,
+  type UsageRing,
+  type UsageRingTone,
+  usageRingText,
+} from "./teamLinksRail.logic";
 
 const RAIL_BUTTON_CLASS =
-  "relative flex size-8 shrink-0 items-center justify-center rounded-lg text-(--sidebar-icon-color) outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "relative flex size-9 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/75 outline-hidden hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
-const TONE_COLOR = {
+const TONE_COLOR: Record<UsageRingTone, string> = {
+  normal: "var(--success)",
   warning: "var(--warning)",
   critical: "var(--destructive)",
-} as const;
+};
+
+const RING_RADII = [16, 12] as const;
 
 function openTeamLink(url: string) {
   void readLocalApi()
@@ -37,12 +44,11 @@ function openTeamLink(url: string) {
 }
 
 function UsageRingButton({ ring }: { readonly ring: UsageRing }) {
-  const gt = useGT();
+  const messages = useMessages();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
   const label = providerClients.get(ring.driver)?.label ?? String(ring.driver);
-  const left = 100 - ring.usedPercent;
-  const color = ring.tone === "normal" ? barColor(ring.driver) : TONE_COLOR[ring.tone];
+  const text = usageRingText(ring, label, messages);
   const handleClick = () => {
     if (isMobile) setOpenMobile(false);
     void navigate({ to: "/usage" });
@@ -53,38 +59,38 @@ function UsageRingButton({ ring }: { readonly ring: UsageRing }) {
       label={
         <span className="flex flex-col gap-0.5 tabular-nums">
           <span className="font-medium">{label}</span>
-          {ring.windows.map((window) => {
-            const left = window.remainingPercent;
-            return (
-              <span key={`${window.kind}:${window.id}`}>
-                {gt`${{ label: window.label }}: ${{ left }}% left`}
-              </span>
-            );
-          })}
+          {text.lines.map((line, index) => (
+            <span key={ring.windows[index]?.key ?? index}>{line}</span>
+          ))}
         </span>
       }
       render={
         <button
           type="button"
           className={RAIL_BUTTON_CLASS}
-          aria-label={gt`${{ label }}: ${{ left }}% left`}
+          aria-label={text.ariaLabel}
           onClick={handleClick}
         />
       }
     >
-      <svg viewBox="0 0 32 32" className="absolute size-7 -rotate-90" aria-hidden="true">
-        <circle cx="16" cy="16" r="14" fill="none" stroke="var(--sidebar-border)" strokeWidth="3" />
-        <circle
-          cx="16"
-          cy="16"
-          r="14"
-          fill="none"
-          stroke={color}
-          strokeWidth="3"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray={`${ring.usedPercent} 100`}
-        />
+      <svg viewBox="0 0 36 36" className="absolute inset-0 size-9 -rotate-90" aria-hidden="true">
+        {ring.rings.map((arc, index) => {
+          const r = RING_RADII[index];
+          return (
+            <g key={arc.key} fill="none" strokeWidth="2.5">
+              <circle cx="18" cy="18" r={r} stroke="var(--sidebar-border)" />
+              <circle
+                cx="18"
+                cy="18"
+                r={r}
+                stroke={TONE_COLOR[arc.tone]}
+                strokeLinecap="round"
+                pathLength={100}
+                strokeDasharray={`${arc.usedPercent} 100`}
+              />
+            </g>
+          );
+        })}
       </svg>
       <ProviderInstanceIcon
         driverKind={ring.driver}
@@ -107,7 +113,7 @@ export const TeamLinksRail = memo(function TeamLinksRail() {
     // sidebar markup stays untouched.
     <nav
       aria-label={gt`Team links`}
-      className="absolute top-[var(--workspace-topbar-height)] bottom-0 left-0 flex w-11 flex-col items-center gap-1 overflow-y-auto border-e border-sidebar-border/60 py-1 [scrollbar-width:none] [&~*]:ms-11! [&~*]:w-auto!"
+      className="absolute top-[var(--workspace-topbar-height)] bottom-0 left-0 flex w-12 flex-col items-center gap-2 overflow-y-auto border-e border-sidebar-border/60 py-1 [scrollbar-width:none] [&~*]:ms-12! [&~*]:w-auto!"
     >
       {TEAM_LINKS.map((link) => {
         const label = messages(link.label);
@@ -131,12 +137,12 @@ export const TeamLinksRail = memo(function TeamLinksRail() {
               />
             }
           >
-            <Icon className="size-4" aria-hidden="true" />
+            <Icon className="size-5" aria-hidden="true" />
           </SharedTooltipTrigger>
         );
       })}
       {rings.length > 0 ? (
-        <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+        <div className="mt-auto flex flex-col items-center gap-2 pt-2">
           {rings.map((ring) => (
             <UsageRingButton key={ring.driver} ring={ring} />
           ))}

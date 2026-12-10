@@ -1,26 +1,25 @@
-import { BookOpenIcon, GithubIcon, HardDriveIcon } from "lucide-react";
 import { msg } from "gt-react";
 
-import { JiraIcon } from "../Icons";
+import { GitHubIcon, GoogleDriveIcon, JiraIcon, WikiIcon } from "../Icons";
 
 export const TEAM_LINKS = [
   {
     id: "github",
     label: msg("GitHub Organization"),
     url: "https://github.com/codepassion-team",
-    icon: GithubIcon,
+    icon: GitHubIcon,
   },
   {
     id: "drive",
     label: msg("Google Drive (Shared Workspace)"),
     url: "https://drive.google.com/drive/u/0/folders/0ABQ1nVh5_QTUUk9PVA",
-    icon: HardDriveIcon,
+    icon: GoogleDriveIcon,
   },
   {
     id: "wiki",
     label: msg("Wiki"),
     url: "https://wiki.c9n.co",
-    icon: BookOpenIcon,
+    icon: WikiIcon,
   },
   {
     id: "jira",

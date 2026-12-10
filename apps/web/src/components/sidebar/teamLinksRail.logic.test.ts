@@ -8,17 +8,18 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 
 import { TEAM_LINKS } from "./teamLinks";
-import { collectUsageRings, usageRingTone } from "./teamLinksRail.logic";
+import { collectUsageRings, usageRingText, usageRingTone } from "./teamLinksRail.logic";
 
 const checkedAt = "2026-09-03T11:00:00.000Z";
 
 function window(id: string, usedPercent: number) {
+  const weekly = id === "weekly";
   return {
     id,
-    kind: id === "weekly" ? "weekly" : "session",
-    label: id,
+    kind: weekly ? "weekly" : "session",
+    label: weekly ? "Weekly" : "Session",
     usedPercent,
-    windowDurationMins: 300,
+    windowDurationMins: weekly ? 7 * 24 * 60 : 5 * 60,
     resetsAt: "2026-09-03T14:00:00.000Z",
   } as const;
 }
@@ -87,18 +88,39 @@ describe("usageRingTone", () => {
 });
 
 describe("collectUsageRings", () => {
-  it("draws one ring per provider, filled by its most used window", () => {
-    const rings = collectUsageRings(
+  it("puts the weekly window on the outer ring and the session on the inner, each toned by its own use", () => {
+    const [ring] = collectUsageRings(
       presentations([
-        provider("codex", { checkedAt, windows: [window("session", 30), window("weekly", 82)] }),
-        provider("claudeAgent", { checkedAt, windows: [window("five_hour", 120)] }),
+        provider("claudeAgent", {
+          checkedAt,
+          windows: [window("session", 12), window("weekly", 89)],
+        }),
       ]),
     );
-    expect(
-      rings.map((ring) => [ring.driver, ring.usedPercent, ring.tone, ring.windows.length]),
-    ).toEqual([
-      ["codex", 82, "warning", 2],
-      ["claudeAgent", 100, "critical", 1],
+    expect(ring?.rings.map((arc) => [arc.label, arc.usedPercent, arc.tone])).toEqual([
+      ["Weekly", 89, "warning"],
+      ["Session", 12, "normal"],
+    ]);
+  });
+
+  it("picks outer and inner by duration, not by the order the provider reports them", () => {
+    const [ring] = collectUsageRings(
+      presentations([
+        provider("codex", { checkedAt, windows: [window("weekly", 23), window("session", 95)] }),
+      ]),
+    );
+    expect(ring?.rings.map((arc) => [arc.label, arc.tone])).toEqual([
+      ["Weekly", "normal"],
+      ["Session", "critical"],
+    ]);
+  });
+
+  it("draws one ring for a provider with one window, clamped to 0..100", () => {
+    const [ring] = collectUsageRings(
+      presentations([provider("claudeAgent", { checkedAt, windows: [window("session", 120)] })]),
+    );
+    expect(ring?.rings.map((arc) => [arc.usedPercent, arc.leftPercent, arc.tone])).toEqual([
+      [100, 0, "critical"],
     ]);
   });
 
@@ -116,5 +138,22 @@ describe("collectUsageRings", () => {
     expect(collectUsageRings(presentations([provider("codex", usageLimits, overrides)]))).toEqual(
       [],
     );
+  });
+});
+
+describe("usageRingText", () => {
+  it("states used and left together, and the aria label matches the rings", () => {
+    const [ring] = collectUsageRings(
+      presentations([
+        provider("claudeAgent", {
+          checkedAt,
+          windows: [window("session", 12), window("weekly", 23)],
+        }),
+      ]),
+    );
+    expect(usageRingText(ring!, "Claude")).toEqual({
+      lines: ["Session: 12% used (88% left)", "Weekly: 23% used (77% left)"],
+      ariaLabel: "Claude: session 12% used, weekly 23% used",
+    });
   });
 });
