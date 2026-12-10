@@ -107,10 +107,9 @@ export const relayUrlConfig = makeRelayUrlConfig();
 
 // C9N Work has no hosted app of its own yet, so there is no default: nothing links to or signs in
 // through one until T3CODE_HOSTED_APP_URL names it. Never default this to upstream's app.t3.codes.
-export const requiredHostedAppUrlConfig = makePublicValueConfig(
-  "T3CODE_HOSTED_APP_URL",
-  "",
-).pipe(Config.mapEffect(validateHostedAppUrl));
+export const requiredHostedAppUrlConfig = makePublicValueConfig("T3CODE_HOSTED_APP_URL", "").pipe(
+  Config.mapEffect(validateHostedAppUrl),
+);
 
 /** The hosted app, or none while T3CODE_HOSTED_APP_URL is unset. */
 export const hostedAppUrlConfig = Config.option(requiredHostedAppUrlConfig);

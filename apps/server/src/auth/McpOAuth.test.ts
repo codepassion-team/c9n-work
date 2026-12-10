@@ -125,9 +125,13 @@ const withRoutes = <A, E>(
     const random = yield* SecureRandom.SecureRandom;
     const context = Context.make(SecureRandom.SecureRandom, random);
     let routerAuth: EnvironmentAuth.EnvironmentAuth["Service"] | undefined;
-    const layerRoutes = makeLayerRoutes((auth) => {
-      routerAuth = auth;
-    }, linkState, hostedAppUrl);
+    const layerRoutes = makeLayerRoutes(
+      (auth) => {
+        routerAuth = auth;
+      },
+      linkState,
+      hostedAppUrl,
+    );
     return yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(layerRoutes, { disableLogger: true })),
       (web) =>
@@ -776,12 +780,18 @@ it.effect(
 
       const onTunnel = yield* handoff("box.example.ts.net", false, "https://hosted.example.test");
       const hosted = new URL(onTunnel.location);
-      expect(`${hosted.origin}${hosted.pathname}`).toBe("https://hosted.example.test/approve-agent");
+      expect(`${hosted.origin}${hosted.pathname}`).toBe(
+        "https://hosted.example.test/approve-agent",
+      );
       expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));
       hosted.searchParams.delete("environment");
       expect(hosted.searchParams.toString()).toBe(onTunnel.query);
 
-      const elsewhere = yield* handoff("other.t3coderelay.com", false, "https://hosted.example.test");
+      const elsewhere = yield* handoff(
+        "other.t3coderelay.com",
+        false,
+        "https://hosted.example.test",
+      );
       expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);
       const peerLink = yield* handoff("box.example.ts.net", true, "https://hosted.example.test");
       expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);

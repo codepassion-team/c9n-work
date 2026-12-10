@@ -267,6 +267,10 @@ describe("hosted thread links", () => {
     expect(copyableThreadLink(thread, "https://hosted.example.test")).toBe(
       "https://hosted.example.test/threads/env-1/thread-1",
     );
+    // The bare link reads back as the same thread, and a sentence's full stop stays outside it.
+    expect(relabelThreadLinks("See t3-thread://v2/local/t1.", local, () => "New")).toBe(
+      "See [New](t3-thread://v2/local/t1).",
+    );
   });
 
   it("escapes every id character a sentence or path could claim, and reads it back", () => {
