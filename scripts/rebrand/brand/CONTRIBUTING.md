@@ -44,9 +44,11 @@ Keep upstream's identifiers (`@t3tools/*`, `T3CODE_*`, code names). Renaming the
 
 ## Releasing an installer
 
-Releases are published on [GitHub Releases](https://github.com/codepassion-team/c9n-work/releases), tagged `c9n-work-v<version>`, for example `c9n-work-v0.1.13-beta.4`. The repository is public, so anyone with the link can download them.
+Releases are published on [GitHub Releases](https://github.com/codepassion-team/c9n-work/releases), tagged `c9n-work-v<version>`, for example `c9n-work-v1.0.0-beta.6`. The repository is public, so anyone with the link can download them.
 
 Every release needs a new version. Installed apps check the release marked **Latest** and show "update available" only when its version is newer than their own, then open its release page to download.
+
+C9N Work numbers its releases on its own line, apart from T3 Code's: betas count up (`1.0.0-beta.6`, `1.0.0-beta.7`), then `1.0.0`, `1.1.0` and so on. The `package.json` versions stay upstream's so merges stay clean; write the T3 Code version a release is based on in its release notes. `node scripts/rebrand/c9n-work.mjs release-version <version>` checks a version and prints that base; `release-mac.sh` runs it and refuses a T3 Code-style `0.x` version.
 
 1. Create the release (`gh release create c9n-work-v<version> --latest=false ...`), so the team keeps the previous one until every file is attached.
 2. **macOS** (on a Mac with Apple silicon; Intel needs `rustup target add x86_64-apple-darwin` and Rosetta 2):

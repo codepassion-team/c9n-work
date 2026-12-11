@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Re-applies the C9N Work rebrand on top of upstream t3code; idempotent.
-// Commands: apply, i18n-remap, check, mac-icons, i18n-audit [ref], merge-latest-mac. Order: scripts/rebrand/README.md.
+// Commands: apply, i18n-remap, check, mac-icons, i18n-audit [ref], merge-latest-mac, release-version.
+// Order: scripts/rebrand/README.md.
 
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -1954,6 +1955,24 @@ function mergeLatestMac(firstFile, secondFile) {
   process.stdout.write(first.replace(filesBlock, `files:\n${firstFiles}${secondFiles}`));
 }
 
+// C9N Work numbers its releases on its own line, 1.0.0 and up; upstream stays on 0.x, so a borrowed
+// T3 Code version is caught here. Installed apps only see a strictly newer version.
+function releaseVersion(version) {
+  const match = /^(\d+)\.\d+\.\d+(?:-beta\.\d+)?$/.exec(version ?? "");
+  const problem = !match
+    ? `"${version ?? ""}" is not a release version, e.g. 1.0.0-beta.6 or 1.0.0`
+    : Number(match[1]) < 1
+      ? `${version} looks like a T3 Code version; C9N Work releases start at 1.0.0`
+      : undefined;
+  if (problem) {
+    console.error(problem);
+    process.exit(1);
+  }
+  const upstream = readJson("apps/desktop/package.json").version;
+  console.error(`C9N Work ${version}, based on T3 Code ${upstream}`);
+  console.log(version);
+}
+
 const command = process.argv[2];
 if (command === "mac-icons") await macIcons();
 else if (command === "apply") apply();
@@ -1962,7 +1981,10 @@ else if (command === "check") check();
 else if (command === "context-budget") contextBudget();
 else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");
 else if (command === "merge-latest-mac") mergeLatestMac(process.argv[3], process.argv[4]);
+else if (command === "release-version") releaseVersion(process.argv[3]);
 else {
-  console.error("usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref]");
+  console.error(
+    "usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref] | release-version <version>",
+  );
   process.exit(2);
 }
