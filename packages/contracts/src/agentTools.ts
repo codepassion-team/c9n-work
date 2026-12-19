@@ -10,10 +10,10 @@ import {
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /**
- * MCP servers and skill switches that C9N Work applies to every provider session.
+ * MCP servers and skill switches that T3 applies to every provider session.
  *
  * A server here is injected into each session next to the built-in `t3-code`
- * server; C9N Work never writes a provider's own config files. Servers a provider
+ * server; T3 never writes a provider's own config files. Servers a provider
  * already loads from its own config keep working untouched.
  */
 
@@ -24,9 +24,9 @@ import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
  */
 const MCP_SERVER_NAME_PATTERN = /^[a-z][a-z0-9_-]*$/;
 const MCP_SERVER_NAME_MAX_CHARS = 48;
-/** C9N Work's own server, which every session already gets. */
+/** T3's own server, which every session already gets. */
 const T3_MCP_SERVER_NAME = "t3-code";
-/** Reserved for C9N Work's own servers: Codex also gets a direct-only `t3-code-direct`. */
+/** Reserved for T3's own servers: Codex also gets a direct-only `t3-code-direct`. */
 const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
   T3_MCP_SERVER_NAME,
   "t3-code-direct",
@@ -36,7 +36,7 @@ export const McpServerName = TrimmedNonEmptyString.check(
   Schema.isMaxLength(MCP_SERVER_NAME_MAX_CHARS),
   Schema.isPattern(MCP_SERVER_NAME_PATTERN),
   Schema.makeFilter((name: string) =>
-    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for C9N Work.` : true,
+    RESERVED_MCP_SERVER_NAMES.has(name) ? `"${name}" is reserved for T3 Code.` : true,
   ),
 );
 export type McpServerName = typeof McpServerName.Type;
@@ -250,14 +250,14 @@ export type AgentMcpServerSource = typeof AgentMcpServerSource.Type;
  * `${NAME}` references come along as they are.
  */
 export const AgentMcpServer = Schema.Struct({
-  /** The agent's name for it, which C9N Work may not accept as is. */
+  /** The agent's name for it, which T3 may not accept as is. */
   name: Schema.String,
-  /** Absent when C9N Work can't run it: `sse` servers predate the HTTP transport C9N Work speaks. */
+  /** Absent when T3 can't run it: `sse` servers predate the HTTP transport T3 speaks. */
   transport: Schema.optionalKey(McpServerTransport),
   unsupported: Schema.optionalKey(Schema.Literal("sse")),
   /** Variables and headers whose written values the user enters again. */
   valuesToEnter: Schema.Array(Schema.String),
-  /** Settings C9N Work keeps no place for, such as a working folder or timeouts. */
+  /** Settings T3 keeps no place for, such as a working folder or timeouts. */
   dropped: Schema.Array(Schema.String),
   sources: Schema.Array(AgentMcpServerSource),
   /** Its icon as a small data URL: the one it advertises, else its site's favicon. */
@@ -268,20 +268,33 @@ export type AgentMcpServer = typeof AgentMcpServer.Type;
 export const AgentMcpServers = Schema.Struct({ servers: Schema.Array(AgentMcpServer) });
 export type AgentMcpServers = typeof AgentMcpServers.Type;
 
-/** A name C9N Work accepts for a server an agent named `name`, unused among `taken`. */
+const mcpServerNameBase = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^[^a-z]+/, "")
+    .replace(/-+$/, "")
+    .slice(0, MCP_SERVER_NAME_MAX_CHARS) || "server";
+
+const numberedMcpServerName = (base: string, suffix: number) =>
+  `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
+
+/** A name T3 accepts for a server an agent named `name`, unused among `taken`. */
 export function suggestMcpServerName(name: string, taken: ReadonlySet<string>): string {
-  const base =
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]+/g, "-")
-      .replace(/^[^a-z]+/, "")
-      .replace(/-+$/, "")
-      .slice(0, MCP_SERVER_NAME_MAX_CHARS) || "server";
+  const base = mcpServerNameBase(name);
   const free = (candidate: string) =>
     !taken.has(candidate) && !RESERVED_MCP_SERVER_NAMES.has(candidate);
   if (free(base)) return base;
   for (let suffix = 2; ; suffix += 1) {
-    const candidate = `${base.slice(0, MCP_SERVER_NAME_MAX_CHARS - String(suffix).length - 1)}-${suffix}`;
+    const candidate = numberedMcpServerName(base, suffix);
     if (free(candidate)) return candidate;
   }
+}
+
+/** Whether `suggestMcpServerName` can pick `candidate` for a server an agent named `name`. */
+export function isSuggestedMcpServerName(name: string, candidate: string): boolean {
+  if (RESERVED_MCP_SERVER_NAMES.has(candidate)) return false;
+  const base = mcpServerNameBase(name);
+  const suffix = Number(/-(\d+)$/.exec(candidate)?.[1]);
+  return candidate === base || (suffix >= 2 && candidate === numberedMcpServerName(base, suffix));
 }

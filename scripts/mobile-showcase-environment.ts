@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalDate:off - This host-side fixture creates an isolated local C9N Work environment.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-date -- This host-side fixture creates an isolated local T3 environment.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
@@ -57,6 +57,7 @@ const SHOWCASE_TERMINAL_BUFFER = [
   SHOWCASE_TERMINAL_PROMPT,
 ].join("\r\n");
 
+/* oxlint-disable typescript/no-unnecessary-template-expression -- these two templates are source text for the showcase; the string placeholders emit a literal ${...} into the generated files */
 const BASE_ENVIRONMENT_PRESENCE = `export function environmentLabel(count: number): string {
   return \`${"${count}"} environments\`;
 }
@@ -69,6 +70,7 @@ export function environmentLabel(connected: number, total: number, frame: number
   return \`${"${pulse} ${connected}/${total}"} ready\`;
 }
 `;
+/* oxlint-enable typescript/no-unnecessary-template-expression */
 
 const REMOTE_HANDOFF_CARD = `import { View, Text } from "react-native";
 
@@ -105,7 +107,7 @@ const PROJECT_FAVICONS = {
 export const SHOWCASE_PROJECTS = [
   {
     id: "t3code",
-    title: "C9N Work",
+    title: "T3 Code",
     directory: "t3code",
     repositoryUrl: "https://github.com/pingdotgg/t3code.git",
     favicon: PROJECT_FAVICONS.t3code,
@@ -152,9 +154,9 @@ export const SHOWCASE_THREADS = [
     branch: "feat/remote-command-center",
     minutesAgo: 3,
     request:
-      "Give C9N Work a remote-first command center. Make three machines feel one tap away, keep agent work in sync, and make every handoff feel instant.",
+      "Give T3 Code a remote-first command center. Make three machines feel one tap away, keep agent work in sync, and make every handoff feel instant.",
     response:
-      "C9N Work now treats every machine like it is right here in the room. ✦\n\n- Moonbase, Suspense Station, and Kernel Cabin stay live together\n- Terminal state follows you without losing a single line\n- Agent work remains perfectly in sync across devices\n- Handoffs land before your train of thought can wander\n\nI also ran the changed workspace: **612 tests passed**.",
+      "T3 Code now treats every machine like it is right here in the room. ✦\n\n- Moonbase, Suspense Station, and Kernel Cabin stay live together\n- Terminal state follows you without losing a single line\n- Agent work remains perfectly in sync across devices\n- Handoffs land before your train of thought can wander\n\nI also ran the changed workspace: **612 tests passed**.",
   },
   {
     id: "pocket-command-center",
@@ -315,7 +317,7 @@ async function seedCompanionWorkspace(input: {
   await NodeFSP.writeFile(NodePath.join(input.workspaceRoot, "favicon.svg"), input.favicon);
   await NodeFSP.writeFile(
     NodePath.join(input.workspaceRoot, "README.md"),
-    `# ${input.title}\n\nSeeded by the C9N Work mobile screenshot harness.\n`,
+    `# ${input.title}\n\nSeeded by the T3 Code mobile screenshot harness.\n`,
   );
   await initializeRepository({
     workspaceRoot: input.workspaceRoot,
