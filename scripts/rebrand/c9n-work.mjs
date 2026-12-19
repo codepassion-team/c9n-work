@@ -1032,8 +1032,8 @@ function applyTargetedEdits() {
   // keeps upstream's default and minimum widths.
   edit("apps/web/src/components/Sidebar.tsx", [
     [
-      `import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";`,
-      `import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";\nimport { TeamLinksRail } from "./sidebar/TeamLinksRail";`,
+      `import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";`,
+      `import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";\nimport { TeamLinksRail } from "./sidebar/TeamLinksRail";`,
     ],
     [
       `      <SidebarChromeHeader isElectron={isElectron} />\n`,
@@ -1406,8 +1406,8 @@ function applyHostedAppDefaultEdits() {
       '    const environmentId = yield* environment.getEnvironmentId;\n    const hostedAppUrl = Option.getOrUndefined(\n      yield* hostedAppUrlConfig.pipe(\n        Effect.catch((cause) =>\n          Effect.logWarning("Outside MCP clients get thread links the hosted app cannot open", {\n            cause,\n          }).pipe(Effect.as(Option.none<string>())),\n        ),',
     ],
     [
-      "                    linkExpiresAt: client.linkExpiresAt,\n                    ...(client.peerLink ? {} : { hostedAppUrl }),\n                  },",
-      "                    linkExpiresAt: client.linkExpiresAt,\n                    ...(client.peerLink || hostedAppUrl === undefined ? {} : { hostedAppUrl }),\n                  },",
+      "                  linkExpiresAt: client.linkExpiresAt,\n                  ...(client.peerLink ? {} : { hostedAppUrl }),\n                },",
+      "                  linkExpiresAt: client.linkExpiresAt,\n                  ...(client.peerLink || hostedAppUrl === undefined ? {} : { hostedAppUrl }),\n                },",
     ],
   ]);
   edit("apps/server/src/auth/mcpOAuthHttp.ts", [
@@ -1514,6 +1514,17 @@ function applyHostedAppDefaultEdits() {
       '  readonly channel: HostedAppChannel;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/__t3code/channel", hostedAppUrl);\n  url.searchParams.set("channel", input.channel);',
     ],
   ]);
+  // With no hosted app, chat links read thread routes on the page's and the server's origins only.
+  edit("apps/web/src/components/ChatMarkdown.tsx", [
+    [
+      "    window.location.origin,\n    configuredHostedAppUrl(),\n",
+      '    window.location.origin,\n    configuredHostedAppUrl() ?? "",\n',
+    ],
+  ]);
+  // Copying a thread gives the app's own link while no hosted app is configured.
+  edit("apps/web/src/hooks/useCopyToClipboard.test.ts", [
+    ['      value: "https://app.t3.codes/threads/env-', '      value: "t3-thread://v2/env-'],
+  ]);
   edit("packages/client-runtime/src/threadReference.test.ts", [
     [
       '    });\n    // The plain text opens the thread anywhere and pastes back as the copied record\'s chip.\n    expect(target!.value).toBe("https://app.t3.codes/threads/env-1/thread-1");\n    expect(threadLinkContextReferences(target!.value, pasted!.records, () => undefined)).toEqual({',
@@ -1582,8 +1593,8 @@ function applyHostedAppDefaultEdits() {
       "  formatThreadLink,\n  guessThreadLinkRef,\n  copyableThreadLink,\n  formatHostedThreadLink,\n  hostedThreadLink,\n  parseThreadLinkHref,",
     ],
     [
-      'describe("hosted thread links", () => {\n  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread);\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
-      'describe("hosted thread links", () => {\n  it("copies the app\'s own link, never upstream\'s hosted one, until a hosted app is configured", () => {\n    const thread = ref("env-1", "thread-1");\n    expect(copyableThreadLink(thread)).toBe("t3-thread://v2/env-1/thread-1");\n    expect(formatHostedThreadLink(thread, "Fix")).toBe("[Fix](t3-thread://v2/env-1/thread-1)");\n    expect(copyableThreadLink(thread, "https://hosted.example.test")).toBe(\n      "https://hosted.example.test/threads/env-1/thread-1",\n    );\n    // The bare link reads back as the same thread, and a sentence\'s full stop stays outside it.\n    expect(relabelThreadLinks("See t3-thread://v2/local/t1.", local, () => "New")).toBe(\n      "See [New](t3-thread://v2/local/t1).",\n    );\n  });\n\n  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread, "https://app.t3.codes");\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
+      '  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread);\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
+      '  it("copies the app\'s own link, never upstream\'s hosted one, until a hosted app is configured", () => {\n    const thread = ref("env-1", "thread-1");\n    expect(copyableThreadLink(thread)).toBe("t3-thread://v2/env-1/thread-1");\n    expect(formatHostedThreadLink(thread, "Fix")).toBe("[Fix](t3-thread://v2/env-1/thread-1)");\n    expect(copyableThreadLink(thread, "https://hosted.example.test")).toBe(\n      "https://hosted.example.test/threads/env-1/thread-1",\n    );\n    // The bare link reads back as the same thread, and a sentence\'s full stop stays outside it.\n    expect(relabelThreadLinks("See t3-thread://v2/local/t1.", local, () => "New")).toBe(\n      "See [New](t3-thread://v2/local/t1).",\n    );\n  });\n\n  it("escapes every id character a sentence or path could claim, and reads it back", () => {\n    const thread = ref("env.1", "thread:delegated/mcp%3A1.");\n    const link = hostedThreadLink(thread, "https://app.t3.codes");\n    expect(link).toBe("https://app.t3.codes/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");',
     ],
     [
       '    const literal = ref("local", "task%3A1");\n    const literalUrl = hostedThreadLink(literal);\n    expect(literalUrl).toBe("https://app.t3.codes/threads/local/task%253A1");',
@@ -1624,8 +1635,8 @@ function applyHostedAppDefaultEdits() {
       "const THREAD_HREF = String.raw`t3-thread:\\/\\/v[12]\\/`;\n// A bare v2 link right after `](` is a destination the Markdown parser rejected, so it stays literal.\nconst BARE_V2_LINK = String.raw`(?<!\\]\\()t3-thread:\\/\\/v2\\/${HOSTED_SEGMENT}\\/${HOSTED_SEGMENT}`;\n// Unescaped brackets end a label",
     ],
     [
-      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK})(?!\\.*[\\w%/?#-])`,",
-      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target.\n  // A bare v2 link is what C9N Work copies when no hosted app is set, so it reads back the same way.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK}|${BARE_V2_LINK})(?!\\.*[\\w%/?#-])`,",
+      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target. Before\n  // one, even past trailing punctuation or an entity GFM drops, the URL runs on past the thread ID.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK})(?!(?:[${TRAILING_PUNCTUATION}]|&[A-Za-z]+;)*(?:[\\w%/#+=@$-]|&(?![A-Za-z]+;)))`,",
+      "  // After a URL character the hosted link is part of a longer URL, such as a redirect target. Before\n  // one, even past trailing punctuation or an entity GFM drops, the URL runs on past the thread ID.\n  // A bare v2 link is what C9N Work copies when no hosted app is set, so it reads back the same way.\n  String.raw`(?<![A-Za-z0-9%/?#=&@+-])(?<bare>${HOSTED_LINK}|${BARE_V2_LINK})(?!(?:[${TRAILING_PUNCTUATION}]|&[A-Za-z]+;)*(?:[\\w%/#+=@$-]|&(?![A-Za-z]+;)))`,",
     ],
   ]);
 }

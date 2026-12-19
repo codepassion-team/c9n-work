@@ -130,9 +130,9 @@ describe("mergeProviderInstanceEnvironment", () => {
   it.live("keeps the AppImage runtime out of a spawn that extends the server's environment", () =>
     Effect.gen(function* () {
       const runtime = {
-        APPIMAGE: "/home/ada/T3-Code.AppImage",
+        APPIMAGE: "/home/ada/C9N-Work.AppImage",
         APPDIR: appDir,
-        ARGV0: "/home/ada/T3-Code.AppImage",
+        ARGV0: "/home/ada/C9N-Work.AppImage",
         OWD: "/home/ada",
         LD_LIBRARY_PATH: `${appDir}/usr/lib`,
       };

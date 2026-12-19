@@ -12517,7 +12517,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
             driver: CodexAdapterV2.CODEX_DRIVER_KIND,
             nativeTurnId,
           });
-        // The run owns its own turn and the turns Codex continues with, never the turn T3 stopped.
+        // The run owns its own turn and the turns Codex continues with, never the turn C9N Work stopped.
         assert.deepEqual(
           harness.events.flatMap((event) =>
             event.type === "provider_turn.updated" && event.providerTurn.status === "running"
@@ -12531,7 +12531,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 ...(active && !other ? [[providerTurnId("goal-turn-2"), 2]] : []),
               ],
         );
-        // T3 leaves the goal alone unless the run stops or another run takes the thread, so Codex
+        // C9N Work leaves the goal alone unless the run stops or another run takes the thread, so Codex
         // keeps its budget and usage.
         assert.deepEqual(
           goalSets,

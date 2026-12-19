@@ -188,7 +188,7 @@ it.layer(NodeServices.layer)("t3 install", (it) => {
       assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${executable}" %*`);
       // A PowerShell command for this window; the saved PATH is left to the user.
       assert.equal(windowsInstalled.pathCommand, `$env:Path += ';${path.join(root, "bin")}'`);
-      // A shim written through a junctioned T3 home is still ours.
+      // A shim written through a junctioned C9N Work home is still ours.
       const olderExe = path.join(runtimeDir, "versions/0.0.1/t3.exe");
       yield* fs.writeFileString(olderExe, "");
       const junction = path.join(root, "junction");

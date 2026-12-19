@@ -91,7 +91,7 @@ export interface LinkableMachine {
   readonly connectOnly: boolean;
   /** Whether the thread's environment already has a link to it. */
   readonly linked: boolean;
-  /** This client's saved connection to it; null when it has none (T3 Connect only, link-through). */
+  /** This client's saved connection to it; null when it has none (C9N Connect only, link-through). */
   readonly saved: {
     readonly enabled: boolean;
     readonly connection: EnvironmentConnectionPresentation;
@@ -411,8 +411,10 @@ export function linkPairingNotice(
       };
     case "offline":
       return {
-        title: resolve(msg`${{ target }} is not online in T3 Code.`),
-        detail: resolve(msg("Start T3 Code there, then reconnect to link without a pairing code.")),
+        title: resolve(msg`${{ target }} is not online in C9N Work.`),
+        detail: resolve(
+          msg("Start C9N Work there, then reconnect to link without a pairing code."),
+        ),
         reconnect: true,
       };
   }

@@ -1349,7 +1349,7 @@ describe("sidebar thread group collapse", () => {
 
     await using screen = await render(
       <SidebarProvider>
-        <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+        <div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">
           <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
         </div>
       </SidebarProvider>,

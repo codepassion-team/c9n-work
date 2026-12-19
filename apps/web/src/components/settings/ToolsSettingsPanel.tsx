@@ -794,7 +794,7 @@ function AgentMcpServerRows({
 }: {
   readonly environmentId: EnvironmentId;
   readonly configs: Readonly<Record<string, McpServerConfig>>;
-  /** The agents' own servers T3's agent sessions skip, by name. */
+  /** The agents' own servers C9N Work's agent sessions skip, by name. */
   readonly serversOff: ReadonlyArray<string>;
   readonly projectOverrides: ServerSettings["projectSettingsOverrides"];
   readonly canSwitch: boolean;
@@ -825,7 +825,7 @@ function AgentMcpServerRows({
       <Button
         size="sm"
         variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+        aria-label={gt`Turn ${{ server: name }} back on for agents in C9N Work`}
         disabled={!canSwitch}
         onClick={() =>
           void writeAgentMcpServerOff(
@@ -899,7 +899,7 @@ function AgentMcpServerRows({
     ),
     configs,
   );
-  // A server turned off from a notice may come from a file T3 doesn't read, such as a plugin's.
+  // A server turned off from a notice may come from a file C9N Work doesn't read, such as a plugin's.
   const found = new Set(query.data.servers.map((server) => server.name));
   const unlisted =
     shown === "all" ? serversOff.filter((name) => isOff(name) && !found.has(name)) : [];

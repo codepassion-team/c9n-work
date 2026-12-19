@@ -310,7 +310,7 @@ describe("Regressions: Provider Event Ingestion", () => {
       const child = Thread.ref(`worktree-child-${renamed ? "renamed" : "kept"}`);
       const branch = renamed ? "t3/abcd1234" : "child-feature";
       const worktree = yield* makeWorktree(branch);
-      // T3 renamed the temporary branch before this child's creation committed.
+      // C9N Work renamed the temporary branch before this child's creation committed.
       if (renamed) yield* worktree.renameBranch("generated-branch");
       return yield* story(
         Story.when(Thread.create(parent, { branch, worktreePath: worktree.worktreePath })),
