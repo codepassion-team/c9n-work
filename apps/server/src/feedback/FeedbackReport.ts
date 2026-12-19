@@ -165,6 +165,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work thread start",
   "c9n-work thread send",
   "c9n-work thread show",
+  "c9n-work thread configure",
   "c9n-work feedback",
   "c9n-work feedback list",
   "c9n-work workflow",
@@ -222,7 +223,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for C9N Work tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp__t3[-_]?code(?:[-_]direct)?__|t3[-_]?code(?:[-_]direct)?[.:/])/iu;
+const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered C9N Work tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
