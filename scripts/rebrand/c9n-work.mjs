@@ -33,6 +33,7 @@ const EXCLUDED_FILES = new Set([
   ".github/SECURITY.md",
   "pnpm-lock.yaml",
   // Imports T3 Code's data, so it names T3 Code.
+  "apps/docs/guide/migration.md",
   "apps/server/src/persistence/importT3Code.ts",
   "apps/server/src/persistence/importT3Code.test.ts",
   // Tests packaging/aur, which keeps upstream's asset names.

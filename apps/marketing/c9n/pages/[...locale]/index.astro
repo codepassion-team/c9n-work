@@ -1,0 +1,49 @@
+---
+import { messagesFor } from "../../../src/i18n";
+import { intro } from "../../intro";
+import { LOCALES, localeStaticPaths, localizedHref } from "../../../src/i18n/locales";
+export const getStaticPaths = localeStaticPaths;
+const { locale } = Astro.props;
+const { layout } = messagesFor(locale);
+const description = intro[locale];
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" href="/icon.png" />
+    <title>C9N Work · Code Passion</title>
+  </head>
+  <body>
+    <header><a href={localizedHref(locale, "/")}><img src="/icon.png" alt="" width="32" height="32" /> C9N Work</a><a href="/docs/">{layout.docs}</a></header>
+    <main>
+      <div class="copy"><h1>C9N Work</h1>
+      <p>{description}</p>
+      <div class="actions"><a class="download" href={localizedHref(locale, "/download")}>{layout.download}</a><a href="/docs/">{layout.docs} →</a></div></div>
+      <img class="mark" src="/brand.svg" width="240" height="240" alt="" />
+    </main>
+    <footer>
+      <nav aria-label={layout.language}>{LOCALES.map((entry) => <a href={localizedHref(entry.code, "/")} lang={entry.code} hreflang={entry.code} aria-current={entry.code === locale ? "page" : undefined}>{entry.name}</a>)}</nav>
+      <small>Code Passion · <a href="https://github.com/codepassion-team/c9n-work">GitHub</a> · Unofficial fork of <a href="https://github.com/pingdotgg/t3code">T3 Code</a>, independent of T3 Tools, Inc.</small>
+    </footer>
+  </body>
+</html>
+<style>
+  :global(*) { box-sizing: border-box; }
+  body { margin: auto; max-width: 75rem; min-height: 100svh; padding: 0 clamp(1.4rem, 6vw, 6rem); background: #101319; color: #edf3fa; font: 1rem/1.5 Inter, system-ui, sans-serif; display: flex; flex-direction: column; }
+  header, .actions, nav { display: flex; align-items: center; gap: 1.5rem; }
+  header { justify-content: space-between; padding: 1.4rem 0; border-bottom: 1px solid #39414d; }
+  header a:first-child { display: inline-flex; align-items: center; gap: .65rem; font-weight: 650; }
+  main { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 5rem 0; }
+  .mark { width: clamp(8rem, 20vw, 17rem); height: auto; }
+  @media (max-width: 42rem) { main { flex-direction: column-reverse; justify-content: center; align-items: start; } .mark { width: 6rem; } }
+  h1 { font-size: clamp(3rem, 9vw, 7.5rem); line-height: 1; letter-spacing: -.055em; margin: 0; }
+  p { color: #b7c5d2; font-size: clamp(1.25rem, 3vw, 2rem); max-width: 36ch; }
+  a { color: inherit; text-underline-offset: .25em; }
+  .download { padding: .75rem 1.3rem; border-radius: .5rem; background: #ffd3c9; color: #32140d; font-weight: 650; text-decoration: none; }
+  footer { border-top: 1px solid #39414d; color: #b7c5d2; padding: 1.5rem 0; }
+  nav { flex-wrap: wrap; gap: .7rem 1rem; margin-bottom: 1rem; }
+  [aria-current="page"] { color: white; font-weight: bold; }
+</style>
