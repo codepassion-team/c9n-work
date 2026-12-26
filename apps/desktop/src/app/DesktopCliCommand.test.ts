@@ -362,7 +362,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
           );
         });
         const command = yield* commandIn({ home, platform: "win32", wslOnly: "Ubuntu" }, spawner);
-        const installed = `${linuxHome}/.local/bin/t3`;
+        const installed = `${linuxHome}/.local/bin/c9n-work`;
         const runT3 = () =>
           NodeChildProcess.spawnSync(installed, ["--version"], {
             env: distroEnv,
@@ -382,7 +382,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
 
         // A link to the launcher earlier on PATH is the launcher, not another t3.
         yield* fs.makeDirectory(aliasDir);
-        yield* fs.symlink(installed, `${aliasDir}/t3`);
+        yield* fs.symlink(installed, `${aliasDir}/c9n-work`);
         expect(yield* command.state).toMatchObject({ installedPath: installed, onPath: true });
         expect(yield* command.install).toMatchObject({ installedPath: installed, onPath: true });
         yield* fs.remove(aliasDir, { recursive: true });
@@ -392,7 +392,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         for (const id of ["sha256-old", "sha256-new"]) {
           yield* fs.makeDirectory(path.join(runtimes, id), { recursive: true });
           yield* fs.writeFileString(
-            path.join(runtimes, id, "c9n-work"),
+            path.join(runtimes, id, "t3"),
             `#!/bin/sh\necho "$0 $* via $T3CODE_CLI_PATH"\n`,
             { mode: 0o755 },
           );
@@ -402,7 +402,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.remove(path.join(runtimes, "sha256-old"), { recursive: true });
         // Pruning spares a runtime only while a process names its real folder.
         expect(runT3().stdout).toBe(
-          `${path.join(yield* fs.realPath(runtimes), "sha256-new", "c9n-work")} --version via ${installed}\n`,
+          `${path.join(yield* fs.realPath(runtimes), "sha256-new", "t3")} --version via ${installed}\n`,
         );
 
         const theirs = path.join(linuxHome, "bin", "c9n-work");

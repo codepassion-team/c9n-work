@@ -538,15 +538,19 @@ const COMMAND_FILES = {
   "apps/desktop/src/app/DesktopCliShim.ts": /MARKER = /,
   "apps/desktop/src/app/DesktopCliCommand.ts": null,
   "apps/desktop/src/app/DesktopCliShim.test.ts": /MARKER/,
-  "apps/desktop/src/app/DesktopCliCommand.test.ts": null,
+  // The runtime inside WSL is upstream's `t3`; only the command that starts it is ours.
+  "apps/desktop/src/app/DesktopCliCommand.test.ts": /\bruntimes\b/,
+  "apps/desktop/src/wsl/wslCliCommand.ts": null,
   "apps/web/src/components/settings/CliCommandSettingsRow.tsx": null,
   "apps/web/src/state/desktopCliCommand.ts": null,
   // The command shown for setting up another computer.
   "apps/web/src/components/HostedEmptyState.tsx": null,
   "apps/web/src/components/InstallT3Commands.tsx": null,
-  "apps/server/src/binCli.ts": null,
+  // `update`, `install` and `uninstall` manage upstream's `t3`, and their own help says so.
+  "apps/server/src/binCli.ts": /newer t3|as the `t3` command|Remove t3 from/,
   // Tests that pin the command. Lines about the npm package (`npx t3`, `"name":"t3"`, `t3@`)
   // describe upstream's artifact and stay.
+  "apps/server/src/binCli.test.ts": NPM_PACKAGE_LINE,
   "apps/server/src/cli/invocation.test.ts": NPM_PACKAGE_LINE,
   "apps/server/src/cli/up.test.ts": NPM_PACKAGE_LINE,
   "apps/server/src/cli/pair.test.ts": NPM_PACKAGE_LINE,
@@ -570,7 +574,21 @@ function applyCommandRename() {
       .join("\n");
     if (next !== text) write(file, next);
   }
-  edit("apps/server/src/cli/serverCommand.ts", [["Same as `t3`.", "Same as `" + CLI + "`."]]);
+  edit("apps/desktop/src/wsl/wslCliCommand.ts", [
+    [`"$local_bin/t3" "$home_bin/t3"`, `"$local_bin/${CLI}" "$home_bin/${CLI}"`],
+    [`"$entry/t3"`, `"$entry/${CLI}"`],
+    ["${entry%/}/t3", "${entry%/}/" + CLI],
+    [`"$dir/t3"`, `"$dir/${CLI}"`],
+  ]);
+  // `binCli.ts` repeats these descriptions, and a test compares them.
+  edit("apps/server/src/cli/serverCommand.ts", [
+    ["Same as `t3`.", "Same as `" + CLI + "`."],
+    ["pair with `t3 pair`.", "pair with `" + CLI + " pair`."],
+    ["run `t3 up`.", "run `" + CLI + " up`."],
+  ]);
+  edit("apps/server/src/cli/up.ts", [
+    ["Same as `t3 up --connect`.", "Same as `" + CLI + " up --connect`."],
+  ]);
   edit("apps/server/src/cli/invocation.ts", [
     ["return `t3 ${input.subcommand}`;", "return `" + CLI + " ${input.subcommand}`;"],
     ["command !== `t3 ${subcommand}`", "command !== `" + CLI + " ${subcommand}`"],
@@ -1233,6 +1251,8 @@ function applyTargetedEdits() {
       `["userdata/desktop-settings.json", "bin/t3"]`,
       `["userdata/desktop-settings.json", "bin/${CLI}"]`,
     ],
+    ["${linuxHome}/.local/bin/t3`", "${linuxHome}/.local/bin/" + CLI + "`"],
+    ["${aliasDir}/t3`", "${aliasDir}/" + CLI + "`"],
   ]);
   edit("apps/desktop/src/app/DesktopCliShim.test.ts", [
     [`spawnSync("./bin/t3"`, `spawnSync("./bin/${CLI}"`],
