@@ -24,7 +24,7 @@ permissions:
 
 env:
   # The release this branch's pull_request builds attach to.
-  RELEASE_TAG: c9n-work-v0.1.15-beta.5
+  RELEASE_TAG: c9n-work-v1.0.0-beta.6
 
 concurrency:
   group: c9n-windows-installer-${{ github.ref }}
