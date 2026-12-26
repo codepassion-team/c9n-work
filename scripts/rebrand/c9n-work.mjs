@@ -455,6 +455,9 @@ const SCHEME_EDITS = {
   ],
   // Relaunch drops the link that launched it, matching the scheme case-insensitively.
   "apps/desktop/src/app/DesktopLifecycle.test.ts": [[`"T3CODE://pair`, `"C9N://pair`]],
+  "packages/shared/src/remote.test.ts": [
+    [`replace("t3code:", "t3code-dev:")`, `replace("c9n:", "c9n-dev:")`],
+  ],
   "packages/shared/src/remote.ts": [
     [`APP_LINK_PROTOCOL = /^t3code(?:-[a-z]+)?:$/`, `APP_LINK_PROTOCOL = /^c9n(?:-[a-z]+)?:$/`],
   ],
@@ -465,6 +468,10 @@ const SCHEME_EDITS = {
   ],
   "apps/mobile/src/lib/appLinking.ts": [
     [`/^t3code(-dev|-preview)?:\\/*$/`, `/^c9n(-dev|-preview)?:\\/*$/`],
+    [`/^t3code(?:-dev|-preview)?:\\/\\/(threads`, `/^c9n(?:-dev|-preview)?:\\/\\/(threads`],
+  ],
+  "apps/mobile/src/features/connection/pairing.test.ts": [
+    [`["t3code", "t3code-dev", "t3code-preview", `, `["c9n", "c9n-dev", "c9n-preview", `],
   ],
   "apps/mobile/src/features/connection/pairing.ts": [
     [
@@ -1929,13 +1936,23 @@ function apply() {
 
 function check() {
   const leftovers = [];
+  // A link pattern that still reads t3code:// ignores the links our own apps open.
+  const schemePatterns = [];
   for (const file of trackedFiles()) {
     const text = readText(file);
     if (text === undefined) continue;
     if (rebrandFile(file, text) !== text) leftovers.push(file);
+    if (file.startsWith("scripts/rebrand/")) continue;
+    if (/t3code\((?:\?:)?-(?:dev|preview|\[a-z\])/.test(text)) schemePatterns.push(file);
   }
   if (leftovers.length > 0) {
     console.error(`T3 branding left in ${leftovers.length} files:\n${leftovers.join("\n")}`);
+    process.exit(1);
+  }
+  if (schemePatterns.length > 0) {
+    console.error(
+      `t3code:// link patterns need a SCHEME_EDITS entry:\n${schemePatterns.join("\n")}`,
+    );
     process.exit(1);
   }
   if (/T3 Code/.test(readText(WRAPPED_BUNDLE) ?? "")) {
