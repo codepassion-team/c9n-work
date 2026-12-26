@@ -19,7 +19,7 @@ import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 
-export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscoveredCompatibility")(
+const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscoveredCompatibility")(
   function* () {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
@@ -42,7 +42,7 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
             const descriptor = status?.descriptor;
             if (status === null || descriptor === undefined) continue;
             const environmentId = entry.environment.environmentId;
-            // A route learned through C9N Connect is another address for the relay host.
+            // A route learned through T3 Connect is another address for the relay host.
             // An independently saved route can reach a different server with the same
             // environment id, such as a preview app that shares the home directory.
             const saved = registered.get(environmentId);
@@ -73,10 +73,10 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
 );
 
 /**
- * Cuts a C9N Connect environment's retry backoff short once a fresh discovery health check
+ * Cuts a T3 Connect environment's retry backoff short once a fresh discovery health check
  * confirms the host is online again, such as when the user refocuses the app.
  */
-export const wakeBackedOffDiscoveredEnvironments = Effect.fn(
+const wakeBackedOffDiscoveredEnvironments = Effect.fn(
   "connection.wakeBackedOffDiscoveredEnvironments",
 )(function* () {
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
@@ -120,43 +120,32 @@ export const wakeBackedOffDiscoveredEnvironments = Effect.fn(
 });
 
 /**
- * Saves every compatible environment the C9N Connect account lists, so a signed-in client
- * connects to all of them. A listing saves only in the relay generation it started in, so a
- * listing still in memory does not undo the sign-out cleanup.
+ * Saves every compatible environment the T3 Connect account lists, so a signed-in client
+ * connects to all of them. Each state carries the relay generation captured when its refresh
+ * started, so a listing queued across sign-out cannot re-adopt old environments.
  */
-export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
+const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
   function* () {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
-    // Unset until a listing starts here: what discovery already holds may predate a sign-out.
-    let listingGeneration: number | undefined;
     let asked = false;
     const scope = yield* Effect.scope;
     yield* SubscriptionRef.changes(discovery.state).pipe(
-      // Stamped ahead of the buffer, so a listing that waits behind a slow save keeps the
-      // generation it started in and a sign-out cleanup in between still rejects it.
-      Stream.mapEffect(
+      Stream.runForEach(
         Effect.fnUntraced(function* (current) {
           if (!asked) {
             // The first state replays what discovery holds. Discovery lists only on request, and
             // nothing else asks before a settings page opens, so ask once this subscription is live.
             asked = true;
             yield* discovery.refresh.pipe(Effect.forkIn(scope));
-          } else if (!current.listed && current.refreshing) {
-            // Only a refresh that starts. A reset or an offline update is not a new listing.
-            listingGeneration = yield* registry.relayGeneration;
+            return;
           }
-          return { current, generation: listingGeneration };
-        }),
-      ),
-      Stream.buffer({ capacity: "unbounded" }),
-      Stream.runForEach(
-        Effect.fnUntraced(function* ({ current, generation }) {
+          const generation = current.relayGeneration;
           if (!current.listed || generation === undefined) return;
           const saved = yield* SubscriptionRef.get(registry.entries);
           for (const { environment, availability, status } of current.environments.values()) {
             const environmentId = environment.environmentId;
-            // A machine saved over another route gets no C9N Connect route. An incompatible host
+            // A machine saved over another route gets no T3 Connect route. An incompatible host
             // is saved when a later health check accepts it.
             const descriptor = Option.getOrUndefined(status)?.descriptor;
             if (
@@ -176,7 +165,7 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
               )
               .pipe(
                 Effect.catch((error) =>
-                  Effect.logWarning("Could not save a discovered C9N Connect environment.", {
+                  Effect.logWarning("Could not save a discovered T3 Connect environment.", {
                     environmentId,
                     error,
                   }),
@@ -206,9 +195,18 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
   );
   const layerRegistry = EnvironmentRegistry.layer.pipe(Layer.provide(layerDriver));
   const layerOnboarding = ConnectionOnboarding.layer.pipe(Layer.provide(layerRegistry));
+  const layerDiscovery = Layer.effect(
+    RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,
+    Effect.gen(function* () {
+      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+      return yield* RelayEnvironmentDiscovery.make({
+        readRelayGeneration: registry.relayGeneration,
+      });
+    }),
+  ).pipe(Layer.provide(layerRegistry));
   const layerConnectionServices = Layer.mergeAll(
     layerRegistry,
-    RelayEnvironmentDiscovery.layer,
+    layerDiscovery,
     layerOnboarding,
     ConnectionResolver.layer,
   );
@@ -220,7 +218,7 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       yield* registry.start;
       yield* wakeBackedOffDiscoveredEnvironments().pipe(Effect.forkScoped);
       // Platform environments are applied first, or this machine's own environment, which the
-      // account also lists, would be saved as a C9N Connect one. An empty scan is a local backend
+      // account also lists, would be saved as a T3 Connect one. An empty scan is a local backend
       // that has not answered yet. The wait is bounded so a dead one does not block the rest.
       const platformApplied = yield* Deferred.make<void>();
       const markPlatformApplied = Deferred.succeed(platformApplied, undefined);
@@ -240,8 +238,10 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
   );
+  const layerServerConfigSubscription = Layer.succeed(RpcSession.ServerConfigSubscription, options);
   return layerConnectionStartup.pipe(
     Layer.provideMerge(layerConnectionServices),
+    Layer.provideMerge(layerServerConfigSubscription),
     Layer.provideMerge(
       RemoteEnvironmentAuthorization.layerWithOptions(
         options.directWebSocketHeaders === true ? { directWebSocketHeaders: true } : {},

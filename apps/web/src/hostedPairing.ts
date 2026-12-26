@@ -1,4 +1,6 @@
-import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+
+import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
 
 export interface HostedPairingRequest {
   readonly host: string;
@@ -8,9 +10,8 @@ export interface HostedPairingRequest {
 
 export type HostedAppChannel = "latest" | "nightly";
 
-/** This build's hosted app, or undefined: C9N Work has none until VITE_HOSTED_APP_URL names one. */
-export function configuredHostedAppUrl(): string | undefined {
-  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || undefined;
+export function configuredHostedAppUrl(): string {
+  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
 }
 
 function configuredBackendUrl(): string {
@@ -43,8 +44,7 @@ export function isHostedStaticApp(url?: URL): boolean {
     return false;
   }
 
-  const hostedAppUrl = configuredHostedAppUrl();
-  const hostedOrigin = hostedAppUrl === undefined ? null : originFromUrl(hostedAppUrl);
+  const hostedOrigin = originFromUrl(configuredHostedAppUrl());
   return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;
 }
 
@@ -68,30 +68,10 @@ export function hasHostedPairingRequest(url: URL = new URL(window.location.href)
   return readHostedPairingRequest(url) !== null;
 }
 
-export function buildHostedPairingUrl(input: {
-  readonly host: string;
-  readonly token: string;
-  readonly label?: string | null;
-}): string | null {
-  const hostedAppUrl = configuredHostedAppUrl();
-  if (hostedAppUrl === undefined) return null;
-  const url = new URL("/pair", hostedAppUrl);
-  url.searchParams.set("host", input.host);
-
-  const label = input.label?.trim();
-  if (label) {
-    url.searchParams.set("label", label);
-  }
-
-  return setPairingTokenOnUrl(url, input.token).toString();
-}
-
 export function buildHostedChannelSelectionUrl(input: {
   readonly channel: HostedAppChannel;
-}): string | null {
-  const hostedAppUrl = configuredHostedAppUrl();
-  if (hostedAppUrl === undefined) return null;
-  const url = new URL("/__t3code/channel", hostedAppUrl);
+}): string {
+  const url = new URL("/__t3code/channel", configuredHostedAppUrl());
   url.searchParams.set("channel", input.channel);
   return url.toString();
 }

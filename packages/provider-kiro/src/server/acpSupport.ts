@@ -1,7 +1,6 @@
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type { ProviderApprovalOption, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { KiroSettings } from "../settings.ts";
-import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
@@ -30,7 +29,7 @@ const KIRO_ACP_ARGS = ["acp", "--agent-engine=v3", "--auth-method=cli"] as const
 
 /**
  * Kiro's `autopilot` session option. Off (Supervised), Kiro also asks the user
- * to review a turn's file changes before it ends. Sessions start "on", so C9N Work
+ * to review a turn's file changes before it ends. Sessions start "on", so T3
  * sets it from the thread's runtime mode.
  */
 export const KIRO_AUTOPILOT_CONFIG_ID = "autopilot";
@@ -44,26 +43,12 @@ export const KIRO_MODEL_CONFIG_ID = "model";
  */
 export const KIRO_EFFORT_CONFIG_ID = "effortLevel";
 
-/**
- * Kiro's agent session option. Kiro V3 offers its agents (the bundled ones,
- * `~/.kiro/agents`, and the workspace's `.kiro/agents`) as the choices of its
- * `mode` select, and the thread's choice is stored under the same id.
- */
-export const KIRO_AGENT_CONFIG_ID = "mode";
-
-/**
- * Kiro offers two permission postures, Supervised and Autopilot, which C9N Work's
- * Supervised and Full access select. Any other mode runs Supervised.
- */
-export const KIRO_SUPPORTED_RUNTIME_MODES = [
-  "approval-required",
-  "full-access",
-] as const satisfies ReadonlyArray<RuntimeMode>;
+export { KIRO_AGENT_CONFIG_ID, KIRO_SUPPORTED_RUNTIME_MODES } from "./constants.ts";
 
 /**
  * Autopilot is on only for an unrestricted Full access thread. An explicit
  * approval or sandbox override keeps Kiro Supervised, so its end-of-turn
- * review still reaches the user and every tool prompt reaches C9N Work's policy
+ * review still reaches the user and every tool prompt reaches T3's policy
  * check (the same rule as Grok's `grokLaunchRuntimeMode`).
  */
 export function kiroAutopilotValue(policy: {
@@ -115,7 +100,7 @@ export function kiroApprovalOptions(
 }
 
 /**
- * C9N Work's answer to a Kiro permission request. A policy approval may only use
+ * T3's answer to a Kiro permission request. A policy approval may only use
  * Kiro's `allow_once`: its `allow_always` saves a consent rule for the whole
  * workspace or wider, which would outlive the thread. When Kiro offers no
  * one-time choice, the request goes to the user instead of persisting a grant.
@@ -215,7 +200,7 @@ export const makeKiroAcpRuntime = Effect.fn("KiroAcpSupport.makeKiroAcpRuntime")
 ): Effect.fn.Return<
   AcpSessionRuntime.AcpSessionRuntime["Service"],
   EffectAcpErrors.AcpError,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const { settings, environment, ...runtimeOptions } = input;
   const context = yield* Layer.build(

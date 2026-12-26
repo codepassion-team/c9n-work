@@ -1,4 +1,8 @@
-import { EnvironmentAuthInvalidError, EnvironmentScopeRequiredError } from "@t3tools/contracts";
+import { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
+import {
+  EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+} from "@t3tools/contracts/environmentHttp";
 import {
   RelayEnvironmentEndpointUnavailableError,
   type RelayProtectedError,
@@ -55,9 +59,9 @@ const results = (state: SupervisorConnectionState, via?: "relay" | "direct") =>
   diagnose(state, via)?.hops.map((hop) => `${hop.hop}:${hop.result}`);
 
 describe("presentConnectionDiagnosis", () => {
-  it("tells a working tunnel apart from C9N Work not answering", () => {
+  it("tells a working tunnel apart from T3 Code not answering", () => {
     expect(diagnose(backoff(unavailable("origin_unreachable")))?.headline).toBe(
-      "Tunnel works, but C9N Work on Mac mini did not answer",
+      "Tunnel works, but T3 Code on Mac mini did not answer",
     );
     expect(results(backoff(unavailable("origin_unreachable")), "direct")).toEqual([
       "device:ok",
@@ -67,7 +71,21 @@ describe("presentConnectionDiagnosis", () => {
     ]);
   });
 
-  it("stops at C9N Connect when this device cannot reach the relay", () => {
+  it("says the host returned an error when it answered with an internal error", () => {
+    const failure = mapRemoteDpopEnvironmentError(
+      new EnvironmentInternalError({
+        code: "internal_error",
+        reason: "internal_error",
+        traceId: "trace-500",
+      }),
+      "direct",
+    );
+    const diagnosis = diagnose(backoff(failure), "direct");
+    expect(diagnosis?.headline).toBe("T3 Code on Mac mini returned an error");
+    expect(diagnosis?.facts).toContainEqual(["HTTP status", "500"]);
+  });
+
+  it("stops at T3 Connect when this device cannot reach the relay", () => {
     const failure = mapManagedRelayError(
       new ManagedRelayRequestFailedError({
         action: "connect relay environment",
@@ -75,8 +93,14 @@ describe("presentConnectionDiagnosis", () => {
         cause: new TypeError("Failed to fetch"),
       }),
     );
-    expect(diagnose(backoff(failure))?.headline).toBe("This device can't reach C9N Connect");
-    expect(results(backoff(failure))).toEqual([
+    const state = backoff(failure);
+    expect(diagnose(state)?.headline).toBe("This device can't reach T3 Connect");
+    expect(diagnose(state)?.retryAttempt).toBe(3);
+    expect(
+      diagnose({ ...state, phase: "connecting", attempt: 4, retryAt: null })?.retryAttempt,
+    ).toBe(4);
+    expect(diagnose({ ...state, phase: "offline", retryAt: null })?.retryAttempt).toBeNull();
+    expect(results(state)).toEqual([
       "device:ok",
       "relay:failed",
       "tunnel:unchecked",
@@ -103,8 +127,13 @@ describe("presentConnectionDiagnosis", () => {
 
   it("explains expired, revoked, missing, proof-rejected, and forbidden access instead of generic refusal", () => {
     const expired = diagnose(
-      backoff(
-        mapRemoteEnvironmentError(
+      {
+        ...AVAILABLE_CONNECTION_STATE,
+        desired: true,
+        network: "online",
+        phase: "blocked",
+        attempt: 1,
+        lastFailure: mapRemoteEnvironmentError(
           new EnvironmentAuthInvalidError({
             code: "auth_invalid",
             reason: "invalid_credential",
@@ -113,10 +142,12 @@ describe("presentConnectionDiagnosis", () => {
           }),
           "direct",
         ),
-      ),
+      },
       "direct",
     );
     expect(expired?.headline).toBe("This device's session on Mac mini expired");
+    expect(expired?.retryAttempt).toBeNull();
+    expect(expired?.facts).toContainEqual(["Attempts", "1"]);
     expect(expired?.steps.join(" ")).toContain("session on Mac mini expired");
     expect(expired?.facts).toContainEqual(["Cause", "session_expired"]);
 
@@ -151,7 +182,7 @@ describe("presentConnectionDiagnosis", () => {
       ),
       "direct",
     );
-    expect(missing?.headline).toBe("C9N Work on Mac mini did not receive this device's sign-in");
+    expect(missing?.headline).toBe("T3 Code on Mac mini did not receive this device's sign-in");
     expect(missing?.steps.join(" ")).toContain("Authorization header");
     expect(missing?.steps.join(" ")).toContain("pair this device again");
 
@@ -169,9 +200,9 @@ describe("presentConnectionDiagnosis", () => {
       "relay",
     );
     expect(missingViaRelay?.headline).toBe(
-      "C9N Work on Mac mini did not receive this device's sign-in",
+      "T3 Code on Mac mini did not receive this device's sign-in",
     );
-    expect(missingViaRelay?.steps.join(" ")).toContain("sign out of C9N Connect and sign in again");
+    expect(missingViaRelay?.steps.join(" ")).toContain("sign out of T3 Connect and sign in again");
     expect(missingViaRelay?.steps.join(" ")).not.toContain("pair");
 
     const proofRejected = diagnose(
@@ -189,7 +220,7 @@ describe("presentConnectionDiagnosis", () => {
       "direct",
     );
     expect(proofRejected?.headline).toBe(
-      "C9N Work on Mac mini rejected this device's sign-in proof",
+      "T3 Code on Mac mini rejected this device's sign-in proof",
     );
     expect(proofRejected?.steps.join(" ")).not.toContain("expired or was revoked");
     expect(proofRejected?.steps.join(" ")).toContain("pair this device again");
@@ -209,10 +240,10 @@ describe("presentConnectionDiagnosis", () => {
       "relay",
     );
     expect(proofRejectedViaRelay?.headline).toBe(
-      "C9N Work on Mac mini rejected this device's sign-in proof",
+      "T3 Code on Mac mini rejected this device's sign-in proof",
     );
     expect(proofRejectedViaRelay?.steps.join(" ")).toContain(
-      "sign out of C9N Connect and sign in again",
+      "sign out of T3 Connect and sign in again",
     );
     expect(proofRejectedViaRelay?.steps.join(" ")).not.toContain("pair");
 
@@ -230,7 +261,7 @@ describe("presentConnectionDiagnosis", () => {
       "direct",
     );
     expect(forbidden?.headline).toBe("This device does not have permission to access Mac mini");
-    expect(forbidden?.steps.join(" ")).not.toContain("Make sure C9N Work is running");
+    expect(forbidden?.steps.join(" ")).not.toContain("Make sure T3 Code is running");
     expect(forbidden?.steps.join(" ")).toContain("permissions");
 
     const legacy = diagnose(
@@ -246,7 +277,7 @@ describe("presentConnectionDiagnosis", () => {
       ),
       "direct",
     );
-    expect(legacy?.headline).toBe("C9N Work on Mac mini did not accept this device");
+    expect(legacy?.headline).toBe("T3 Code on Mac mini did not accept this device");
     expect(legacy?.steps.join(" ")).toContain("expired or was revoked");
   });
 });

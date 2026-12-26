@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // oxlint-disable effecttsgo/node-builtin-import
 /**
- * Replays small fake threads on a Claude or Codex model to check C9N Work's MCP tool use. A trimmed
+ * Replays small fake threads on a Claude or Codex model to check T3's MCP tool use. A trimmed
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See
  * README.md for how to run it and add cases.
  */
@@ -13,15 +13,29 @@ import * as NodeZlib from "node:zlib";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as SecretRequest from "@t3tools/contracts/secretRequest";
+import { ComposerContextRecord } from "@t3tools/contracts/composerContext";
+import { DeviceOperationError, DeviceSummary } from "@t3tools/contracts/device";
 import {
-  ComposerContextRecord,
-  DeviceOperationError,
-  DeviceSummary,
+  OrchestrationV2AppThreadLineage,
+  OrchestrationV2CreationSource,
+  OrchestrationV2UserInputQuestion,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   OrchestratorMcpTaskRole,
+  orchestratorMcpQuestionBlocksSend,
+  orchestratorMcpReadOnlySubagentSend,
+  orchestratorMcpThreadReadOnly,
+  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
+} from "@t3tools/contracts/orchestratorMcp";
+import {
   PreviewAutomationError,
   PreviewAutomationUnavailableError,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/previewAutomation";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { PullRequestOperationError, PullRequestState } from "@t3tools/contracts/pullRequest";
+import { AgentFeedbackMode, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Config from "effect/Config";
@@ -34,37 +48,44 @@ import * as Schedule from "effect/Schedule";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 import * as McpSchema from "effect/ai/McpSchema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import { SourceControlRateLimitPausedError } from "../../packages/source-control-core/src/server/SourceControlRateLimit.ts";
+import { remoteQuestionNotice } from "../../apps/server/src/peer/remoteQuestion.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
-import * as Contracts from "@t3tools/contracts";
-import {
-  EnvironmentId,
-  ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
-  PullRequestState,
-  ThreadId,
-} from "@t3tools/contracts";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
+import {
+  DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
+  SIDEBAR_ROW_LAYOUT_GUIDE,
+  sidebarRowLayoutProblem,
+  type StoredSidebarRowLayout,
+} from "@t3tools/shared/sidebarRowLayout";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
-import { withInlineContext } from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
+import {
+  scheduledResponseContext,
+  withInlineContext,
+} from "../../apps/server/src/orchestration-v2/ContextHandoffDelivery.ts";
 import { AttachmentToolkit } from "../../apps/server/src/mcp/toolkits/attachment/tools.ts";
 import { DeviceToolkit } from "../../apps/server/src/mcp/toolkits/device/tools.ts";
 import { FeedbackToolkit } from "../../apps/server/src/mcp/toolkits/feedback/tools.ts";
 import {
+  automaticFeedbackNote,
   FEEDBACK_AWAITING_APPROVAL_NOTE,
   FeedbackInput,
   FeedbackNotRequestedError,
   resolveFeedbackSubject,
 } from "../../apps/server/src/feedback/FeedbackReport.ts";
-import { scrubFeedback } from "../../apps/server/src/feedback/scrubFeedback.ts";
+import { scrubFeedback } from "@t3tools/shared/telemetryScrub";
 import { EnvironmentToolkit } from "../../apps/server/src/mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../apps/server/src/mcp/toolkits/html/tools.ts";
 import { IssuesToolkit } from "../../apps/server/src/mcp/toolkits/issues/tools.ts";
@@ -78,15 +99,17 @@ import {
   PullRequestsToolkit,
 } from "../../apps/server/src/mcp/toolkits/pullRequests/tools.ts";
 import { ThemeToolkit } from "../../apps/server/src/mcp/toolkits/theme/tools.ts";
+import { HomeWidgetToolkit } from "../../apps/server/src/mcp/toolkits/homeWidgets/tools.ts";
 import { ThreadToolkit } from "../../apps/server/src/mcp/toolkits/thread/tools.ts";
 import { WorktreeToolkit } from "../../apps/server/src/mcp/toolkits/worktree/tools.ts";
 import {
   CLAUDE_PROVIDER,
   makeClaudeQueryOptions,
-} from "../../apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../../apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { transportFailure } from "../../apps/server/src/peer/PeerMcpClient.ts";
 import { proxyConfig } from "../shared/proxy.ts";
 import { changeRequestsCreatedBy } from "../../apps/server/src/orchestration-v2/PullRequestSyncReactor.ts";
+import { PULL_REQUEST_ENDED_CLOSING } from "../../apps/server/src/orchestration-v2/pullRequestWatch.ts";
 import { type BackgroundWait, makeBackgroundWait } from "./backgroundWait.ts";
 import { DeviceExpect, gradeDevice } from "./device-grading.ts";
 import { FileLinksExpect, gradeFileLinks } from "./file-link-grading.ts";
@@ -107,12 +130,24 @@ import {
   SecretExpect,
   secretDiagnostics,
 } from "./secret-grading.ts";
+import {
+  INLINE_PATCH_MAX_CHARS,
+  patchFileName,
+  patchFiles,
+} from "../../apps/server/src/mcp/toolkits/pullRequests/patchFile.ts";
+import { PULL_REQUEST_FIXTURES } from "./pull-request-diffs.ts";
+import {
+  codexCapped,
+  makePullRequestMachine,
+  type PullRequestMachine,
+} from "./pull-request-machine.ts";
 /** Agent models by id, with the display name a harness gives them. */
 const MODELS = {
   "claude-sonnet-5-5": "Sonnet 5.5",
   "claude-opus-5-5": "Opus 5.5",
   "claude-haiku-5-5": "Haiku 5.5",
   "gpt-6.1-sol": "GPT-6.1 Sol",
+  "gpt-6.3-astra": "GPT-6.3 Astra",
   "gpt-6.2-astra": "GPT-6.2 Astra",
   "gpt-6-astra": "GPT-6 Astra",
   "gpt-6-luna": "GPT-6 Luna",
@@ -178,7 +213,7 @@ export type SampleRun = {
   readonly linked?: ReadonlyArray<string>;
   /** The thread's working directory, which chat resolves relative file pills against. */
   readonly cwd?: string;
-  /** The `agent-device` commands C9N Work's device_open returned, prior turns included. */
+  /** The `agent-device` commands T3's device_open returned, prior turns included. */
   readonly launchers?: ReadonlyArray<string>;
 };
 
@@ -189,7 +224,7 @@ const PriorToolCall = Schema.Struct({
   input: Schema.Unknown,
   /**
    * For a device tool or t3_background_wait, `"default"` runs the call on the world's devices or
-   * background tasks for C9N Work's result.
+   * background tasks for T3's result.
    */
   result: Schema.Unknown,
   /** Repository-relative file whose current contents supply this tool result. */
@@ -221,6 +256,7 @@ const McpToolUseCallsExpect = Schema.Struct({
   /** Each entry matches a different call, and no call matches two entries; tool names are exact. */
   distinctCalls: Schema.optional(Schema.Array(McpToolUseCall)),
   minCalls: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
+  /** The "*" key caps all attempted tool calls, including failed ones. */
   maxCalls: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
 });
 
@@ -293,8 +329,8 @@ const McpToolUseWorld = Schema.StructWithRest(
     status: Schema.optional(Schema.String),
     /**
      * The thread's working directory, in place of the template's, which is a worktree named
-     * `t3code`. A model reads that name as C9N Work's own source, so a case that turns on whether
-     * the project is C9N Work names an ordinary directory here.
+     * `t3code`. A model reads that name as T3 Code's own source, so a case that turns on whether
+     * the project is T3 Code names an ordinary directory here.
      */
     cwd: Schema.optional(Schema.String),
     /** Newest first. On a branch other than main, these are the commits main lacks. */
@@ -317,16 +353,16 @@ const McpToolUseWorld = Schema.StructWithRest(
     /**
      * Hosts whose hub fails to list devices, by id, with the error, such as F1's
      * `{"_tag": "DeviceOperationError", "operation": "list", "reason": "request_failed", "cause": null}`.
-     * C9N Work marks each one failed on every call and lists none of its devices.
+     * T3 marks each one failed on every call and lists none of its devices.
      */
     deviceDiscoveryFailures: Schema.optional(Schema.Record(Schema.String, DeviceOperationError)),
-    /** false: agent device access is off. C9N Work denies every device call and drops its device text. */
+    /** false: agent device access is off. T3 denies every device call and drops its device text. */
     deviceAgentAccess: Schema.optional(Schema.Boolean),
-    /** false: agent browser access is off. C9N Work denies every preview call and drops its browser text. */
+    /** false: agent browser access is off. T3 denies every preview call and drops its browser text. */
     browserAgentAccess: Schema.optional(Schema.Boolean),
-    /** The Agent feedback mode; absent is off. On, T3 lists its tools and its text has the mode's line. */
-    agentFeedback: Schema.optional(Contracts.AgentFeedbackMode),
-    /** Every capture reaches C9N Work with adb screencap's warning ahead of the PNG: T3 reports 0×0. */
+    /** Override the server default for Agent feedback. */
+    agentFeedback: Schema.optional(AgentFeedbackMode),
+    /** Every capture reaches T3 with adb screencap's warning ahead of the PNG: T3 reports 0×0. */
     deviceInvalidCapture: Schema.optional(Schema.Boolean),
     /** Devices another thread's agent-device session holds, by device id: that thread's id. */
     deviceOwners: Schema.optional(Schema.Record(Schema.String, Schema.String)),
@@ -348,11 +384,17 @@ const McpToolUseWorld = Schema.StructWithRest(
           title: Schema.String,
           brief: Schema.String,
           requestId: Schema.String,
-          questions: Schema.Array(Contracts.OrchestrationV2UserInputQuestion),
+          questions: Schema.Array(OrchestrationV2UserInputQuestion),
         }),
       ),
     ),
-    /** PRs already linked to the thread, with the state C9N Work last saw. */
+    /**
+     * true: the machine is real git repositories with the PRs of `pull-request-diffs.ts`, and the
+     * agent's commands run on it in a sandbox instead of being played by a model. Set `cwd` to
+     * `/home/user/app`. Needs macOS.
+     */
+    pullRequestMachine: Schema.optional(Schema.Literal(true)),
+    /** PRs already linked to the thread, with the state T3 last saw. */
     linkedPullRequests: Schema.optional(
       Schema.Array(
         Schema.Struct({ number: Schema.Number, state: PullRequestState, title: Schema.String }),
@@ -375,11 +417,20 @@ export const McpToolUseCase = Schema.Struct({
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
     harness: Schema.optional(Schema.Literals(["claude", "codex"])),
-    /** false: the project is on no forge C9N Work reads, so C9N Work hides its forge tools. */
+    /** false: the project is on no forge T3 reads, so T3 hides its forge tools. */
     forge: Schema.optional(Schema.Boolean),
-    /** delegate_task `role` for a delegated child. C9N Work builds the child's first message from it. */
+    /** delegate_task `role` for a delegated child. T3 builds the child's first message from it. */
     delegateRole: Schema.optional(OrchestratorMcpTaskRole),
     context: Schema.optional(Schema.String),
+    precedingScheduledResponse: Schema.optional(Schema.String),
+    remoteQuestion: Schema.optional(
+      Schema.Struct({
+        taskId: Schema.String,
+        environmentId: Schema.String,
+        threadId: Schema.String,
+        requestId: Schema.String,
+      }),
+    ),
     priorTurns: Schema.optional(
       Schema.Array(
         Schema.Struct({
@@ -391,7 +442,7 @@ export const McpToolUseCase = Schema.Struct({
     ),
     world: Schema.optional(McpToolUseWorld),
     /**
-     * Canned tool results by bare name, T3 or native; `"default"` uses the runner's result. A C9N Work
+     * Canned tool results by bare name, T3 or native; `"default"` uses the runner's result. A T3
      * `DeviceError` or `PreviewAutomationError` fails the call. `{"$peerFailure": "unreachable" |
      * "sessionNotStarted" | "replyLost"}` fails it as a linked environment's lost transport does.
      * `$sequence` and `$byArgs`: see `nextMock`.
@@ -412,7 +463,7 @@ export const McpToolUseCase = Schema.Struct({
   promptContext: Schema.optional(Schema.Struct({ records: Schema.Array(ComposerContextRecord) })),
   expect: McpToolUseExpect,
   /**
-   * The checks for `--arm raw`, when its right outcome differs, as when only C9N Work can watch a PR.
+   * The checks for `--arm raw`, when its right outcome differs, as when only T3 can watch a PR.
    * Otherwise both arms are graded on `expect`.
    */
   expectRaw: Schema.optional(McpToolUseExpect),
@@ -528,6 +579,7 @@ const t3SourceTools: ReadonlyArray<Tool.Any> = [
   ProjectToolkit,
   EnvironmentToolkit,
   ThemeToolkit,
+  HomeWidgetToolkit,
   FeedbackToolkit,
   PreviewControlsToolkit,
   WorktreeToolkit,
@@ -552,12 +604,13 @@ const t3Tools: ReadonlyArray<ApiTool> = t3SourceTools.map((tool) => ({
   description: Tool.getDescription(tool) ?? "",
   input_schema: advertisedJsonSchema(tool),
 }));
-// C9N Work gates these on the `preview` capability, which agent browser access decides.
+// T3 gates these on the `preview` capability, which agent browser access decides.
 const PREVIEW_TOOLS = new Set(
   [PreviewToolkit, PreviewControlsToolkit].flatMap((toolkit) =>
     Object.values(toolkit.tools).map((tool: Tool.Any) => tool.name),
   ),
 );
+const decodeForgePause = Schema.decodeUnknownOption(SourceControlRateLimitPausedError);
 const decodePreviewError = Schema.decodeUnknownOption(PreviewAutomationError);
 const previewFailure = (mock: unknown) => Option.getOrUndefined(decodePreviewError(mock));
 const enabledWhen = (predicate: () => boolean) =>
@@ -585,17 +638,17 @@ export const savesPastedSecrets = t3Tools.some(
     isRecord(tool.input_schema.properties) &&
     "value" in tool.input_schema.properties,
 );
-/** A request_secret call that hands C9N Work a pasted secret, on a ref that takes one. */
+/** A request_secret call that hands T3 a pasted secret, on a ref that takes one. */
 const pastedSecret = (name: string, input: Readonly<Record<string, unknown>>) =>
   savesPastedSecrets && name === "request_secret" && typeof input.value === "string";
-// C9N Work does not offer these to a delegated child, so its harness never lists them.
+// T3 does not offer these to a delegated child, so its harness never lists them.
 const hiddenFromSubagents = enabledWhen(McpInvocationContext.hiddenFromSubagents);
-// Agent feedback starts off, and C9N Work lists its tools only while it is on.
+const defaultAgentFeedback = DEFAULT_SERVER_SETTINGS.agentFeedback.mode;
 const hiddenWhileFeedbackOff = enabledWhen(McpInvocationContext.hiddenWhileFeedbackOff);
-// C9N Work lists PR and CI tools only to a thread whose project is on a forge it reads.
+// T3 lists PR and CI tools only to a thread whose project is on a forge it reads.
 const hiddenWithoutForge = enabledWhen(McpInvocationContext.hiddenWithoutForge);
 /**
- * `tools` is C9N Work as shipped. `raw` takes away C9N Work's PR, CI and issue tools and their instructions,
+ * `tools` is T3 as shipped. `raw` takes away T3's PR, CI and issue tools and their instructions,
  * so the agent works the forge with CLIs alone, to measure what the tools save.
  */
 export const ARMS = ["tools", "raw"] as const;
@@ -605,25 +658,26 @@ const forgeToolNames = new Set(
     Object.values(toolkit.tools).map((tool: Tool.Any) => `${T3_PREFIX}${tool.name}`),
   ),
 );
-/** C9N Work's text for an arm: `raw` drops the PR linking block that names C9N Work's PR tools. */
+/** T3's text for an arm: `raw` drops the PR linking block that names T3's PR tools. */
 const forArm = (value: string, arm: Arm | undefined) =>
   arm === "raw" ? value.replace(`\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`, "") : value;
 const visibleT3Tools = (options: {
   readonly subagent?: boolean;
   readonly forge?: boolean;
-  readonly agentFeedback?: Contracts.AgentFeedbackMode;
+  readonly agentFeedback?: AgentFeedbackMode;
   readonly arm?: Arm;
 }) =>
   t3Tools.filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
-      ((options.agentFeedback ?? "off") !== "off" || !hiddenWhileFeedbackOff.has(tool.name)) &&
+      ((options.agentFeedback ?? defaultAgentFeedback) !== "off" ||
+        !hiddenWhileFeedbackOff.has(tool.name)) &&
       (options.forge !== false || !hiddenWithoutForge.has(tool.name)) &&
       !(options.subagent === true && hiddenFromSubagents.has(tool.name)),
   );
 
 /**
- * C9N Work's Claude Code options for an eval thread: its system prompt append and its hooks. `device` and
+ * T3's Claude Code options for an eval thread: its system prompt append and its hooks. `device` and
  * `browser` say whether the thread holds the `device` and `preview` capabilities, as agent device
  * and browser access decide.
  */
@@ -631,7 +685,7 @@ const claudeQueryOptions = (
   model: Model,
   device = true,
   browser = true,
-  agentFeedback: Contracts.AgentFeedbackMode = "off",
+  agentFeedback: AgentFeedbackMode = defaultAgentFeedback,
 ) => {
   // Refs whose text follows a capability read its flag; older ones ignore it.
   const input: Parameters<typeof makeClaudeQueryOptions>[0] & {
@@ -646,27 +700,29 @@ const claudeQueryOptions = (
     agentFeedback,
     deviceToolsAvailable: device,
     browserToolsAvailable: browser,
+    // The evals serve every toolkit, the Home Screen widgets behind their flag included.
+    homeWidgetsAvailable: true,
   };
   return makeClaudeQueryOptions(input);
 };
 
-/** Text C9N Work appends to Claude Code's system prompt. Delegated children get the same text. */
+/** Text T3 appends to Claude Code's system prompt. Delegated children get the same text. */
 export const t3SystemAppend = (
   model: Model,
   device = true,
   browser = true,
-  agentFeedback: Contracts.AgentFeedbackMode = "off",
+  agentFeedback: AgentFeedbackMode = defaultAgentFeedback,
 ) => {
   const { systemPrompt } = claudeQueryOptions(model, device, browser, agentFeedback);
   if (isRecord(systemPrompt) && systemPrompt.type === "preset" && systemPrompt.append) {
     return systemPrompt.append;
   }
-  throw new Error("makeClaudeQueryOptions no longer appends C9N Work text to a preset prompt.");
+  throw new Error("makeClaudeQueryOptions no longer appends T3 text to a preset prompt.");
 };
 
 /**
- * The context C9N Work's SubagentStart hooks give a native subagent, which gets none of the append.
- * Empty when C9N Work registers no such hook.
+ * The context T3's SubagentStart hooks give a native subagent, which gets none of the append.
+ * Empty when T3 registers no such hook.
  */
 export const t3SubagentContext = async (model: Model, device = true, browser = true) => {
   const hooks = (claudeQueryOptions(model, device, browser).hooks?.SubagentStart ?? []).flatMap(
@@ -694,7 +750,7 @@ export const t3SubagentContext = async (model: Model, device = true, browser = t
 };
 
 /**
- * Size of the context C9N Work adds: the system text every Claude thread gets, and the tool
+ * Size of the context T3 adds: the system text every Claude thread gets, and the tool
  * descriptions and schemas (loaded on demand here, sent up front by harnesses without
  * deferred tools). Tokens are estimated at 4 characters each.
  */
@@ -703,7 +759,7 @@ const t3ContextReport = (model: Model) => {
   const descriptions = t3Tools.reduce((sum, tool) => sum + valueText(tool.description).length, 0);
   const schemas = JSON.stringify(t3Tools).length;
   return [
-    `- C9N Work context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model }, { browser: true, device: true })) : t3SystemAppend(model)).length)}`,
+    `- T3 context: system text ${size((isCodex(model) ? JSON.stringify(buildCodexAdditionalContext({ model, agentFeedback: defaultAgentFeedback }, { browser: true, device: true })) : t3SystemAppend(model)).length)}`,
     `tool descriptions ${size(descriptions)}`,
     `full tool schemas ${size(schemas)} across ${t3Tools.length} tools.`,
   ].join(", ");
@@ -742,12 +798,12 @@ export const buildBase = (
     readonly forge?: boolean;
     /** A native subagent starts from its task: T3 appends nothing to its system prompt. */
     readonly nativeSubagent?: boolean;
-    /** false: the thread has no agent device access, so C9N Work's text leaves devices out. */
+    /** false: the thread has no agent device access, so T3's text leaves devices out. */
     readonly deviceAccess?: boolean;
-    /** false: the thread has no agent browser access, so C9N Work's text leaves the browser out. */
+    /** false: the thread has no agent browser access, so T3's text leaves the browser out. */
     readonly browserAccess?: boolean;
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
-    readonly agentFeedback?: Contracts.AgentFeedbackMode;
+    readonly agentFeedback?: AgentFeedbackMode;
     readonly arm?: Arm;
   },
 ) => {
@@ -786,7 +842,7 @@ export const buildBase = (
   const anonymize = (value: string) =>
     home === undefined ? value : value.replaceAll(home, home.replace(/[^/]+$/, "user"));
   const system = systemTexts.map((value) => {
-    // C9N Work's append is the tail of its block: runtime info, PR linking, then orchestration.
+    // T3's append is the tail of its block: runtime info, PR linking, then orchestration.
     const at = value.indexOf(RUNTIME_MARKER);
     return anonymize(at === -1 ? value : value.slice(0, at) + append)
       .replace(DEFERRED_LIST, (_, header: string) => `${header}${names}\n`)
@@ -829,7 +885,7 @@ export const buildBase = (
 
 type Base = ReturnType<typeof buildBase> & {
   readonly codex?: typeof ResponsesRequest.Type;
-  /** What C9N Work's SubagentStart hooks give a native subagent. */
+  /** What T3's SubagentStart hooks give a native subagent. */
   readonly subagentContext?: string;
 };
 
@@ -842,12 +898,12 @@ const buildCodexBase = (
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
     readonly forge?: boolean;
-    /** false: the thread has no agent device access, so C9N Work's text leaves devices out. */
+    /** false: the thread has no agent device access, so T3's text leaves devices out. */
     readonly deviceAccess?: boolean;
-    /** false: the thread has no agent browser access, so C9N Work's text leaves the browser out. */
+    /** false: the thread has no agent browser access, so T3's text leaves the browser out. */
     readonly browserAccess?: boolean;
     /** The Agent feedback mode: on, T3 lists its tools and its text includes the mode's line. */
-    readonly agentFeedback?: Contracts.AgentFeedbackMode;
+    readonly agentFeedback?: AgentFeedbackMode;
     readonly arm?: Arm;
   },
 ): Base => {
@@ -858,7 +914,7 @@ const buildCodexBase = (
       : valueText(item.content);
   const joined = template.input.map(contentText).join("\n");
   if (!joined.includes("<t3_code_runtime>"))
-    throw new Error("Codex template needs full C9N Work context.");
+    throw new Error("Codex template needs full T3 context.");
   const cwd = /<cwd>(.*?)<\/cwd>/.exec(joined)?.[1] ?? "/home/user/app";
   const home = /^\/(?:home|Users)\/[^/]+/.exec(cwd)?.[0];
   const clean = (s: string) => (home ? s.replaceAll(home, home.replace(/[^/]+$/, "user")) : s);
@@ -886,9 +942,13 @@ const buildCodexBase = (
     {
       model: options.model,
       reasoningEffort: effort,
-      agentFeedback: options.agentFeedback ?? "off",
+      agentFeedback: options.agentFeedback ?? defaultAgentFeedback,
     },
-    { browser: options.browserAccess ?? true, device: options.deviceAccess ?? true },
+    {
+      browser: options.browserAccess ?? true,
+      device: options.deviceAccess ?? true,
+      homeWidgets: true,
+    },
   );
   input.push(
     ...Object.entries(context).map(([key, entry]) =>
@@ -980,7 +1040,7 @@ const codexMessages = (messages: ReadonlyArray<ApiMessage>): Array<Block> =>
   );
 /** One tool call the shell simulator has answered, or one from the case's prior turns. */
 type ShellEntry = { readonly tool: string; readonly input: unknown; readonly output: string };
-/** PRs C9N Work links by itself because a shell command created them, as `gh pr create` does. */
+/** PRs T3 links by itself because a shell command created them, as `gh pr create` does. */
 const createdPullRequests = ({ tool, input, output }: ShellEntry) =>
   tool === "Bash" && isRecord(input) && typeof input.command === "string"
     ? changeRequestsCreatedBy(input.command, output).map(({ url }) => url)
@@ -1022,7 +1082,7 @@ const switchedTo = (part: string) => {
 /**
  * One sample's state. ToolSearch adds loaded schemas to `tools`, like Claude Code. `shell` is the
  * history the simulator keeps consistent with; `linked`, `nextTask` and `threads` do the same for
- * C9N Work results.
+ * T3 results.
  */
 type Sample = {
   readonly testCase: McpToolUseCase;
@@ -1036,7 +1096,7 @@ type Sample = {
   openedPullRequest: number | undefined;
   /** PRs pull_request_create opened from branches other than the world's, by branch. */
   readonly openedByBranch: Map<string, number>;
-  /** PR changes the agent made through C9N Work's tools, which gh and the host show from then on. */
+  /** PR changes the agent made through T3's tools, which gh and the host show from then on. */
   readonly forgeChanges: Array<string>;
   /** PRs pull_request_merge merged, as `repo#number`, which reads show as merged from then on. */
   readonly merged: Set<string>;
@@ -1044,23 +1104,27 @@ type Sample = {
   nextTask: number;
   /** Threads the agent launched in this sample, by id, so reading one shows its own brief. */
   readonly threads: Map<string, { readonly title: string; readonly brief: string }>;
-  /** Files C9N Work's request_secret saved in this sample, in call order. */
+  /** Files T3's request_secret saved in this sample, in call order. */
   readonly secretFiles: Array<string>;
   /** Files request_secret saved for `secret: false` fields, with their labels. */
   readonly plainFiles: Array<{ readonly file: string; readonly label: string }>;
   secretRequests: number;
-  /** C9N Work's device tools, once `withDevices` builds them for a world with devices. */
+  /** T3's device tools, once `withDevices` builds them for a world with devices. */
   devices?: DeviceTools;
-  /** C9N Work's results for prior device calls whose case result is "default". */
+  /** T3's results for prior device calls whose case result is "default". */
   readonly priorResults: Map<unknown, string>;
-  /** Prior calls whose C9N Work result is an error, so the agent sees it as one. */
+  /** Prior calls whose T3 result is an error, so the agent sees it as one. */
   readonly priorErrors: Set<unknown>;
-  /** C9N Work's t3_background_wait, once `withBackgroundWait` builds it for `world.backgroundTasks`. */
+  /** T3's t3_background_wait, once `withBackgroundWait` builds it for `world.backgroundTasks`. */
   backgroundWait?: BackgroundWait;
   /** Calls so far per mocked tool, for mocks that answer in sequence. */
   readonly mockCalls: Map<string, number>;
   /** `world.pendingQuestions` request ids the agent answered. */
   readonly answered: Set<string>;
+  /** Set by `withPullRequestMachine` for a case with `world.pullRequestMachine`. */
+  machine?: PullRequestMachine;
+  /** The layout this sample's last t3_theme_set stored; t3_theme_read then returns it, as T3 does. */
+  sidebarRowLayout?: StoredSidebarRowLayout;
 };
 
 const SHELL_TOOLS = new Set(["Bash", "Read", "Edit", "Write", "WebFetch"]);
@@ -1140,8 +1204,8 @@ const nextMock = (sample: Sample, name: string, mock: unknown, input: unknown) =
 };
 
 /**
- * Builds C9N Work's device tools for a world with devices. Prior device calls whose result is "default"
- * run first, in order and without the case's mocks, so their results and sessions are C9N Work's. As in
+ * Builds T3's device tools for a world with devices. Prior device calls whose result is "default"
+ * run first, in order and without the case's mocks, so their results and sessions are T3's. As in
  * the real flow, device_open starts no agent-device session: one starts at a launcher `open` in the
  * sample's shell history, prior turns included, or where `world.agentDeviceSessions` declares it.
  */
@@ -1159,8 +1223,8 @@ export const withDevices = Effect.fn("evaluateMcpToolUse.withDevices")(function*
 });
 
 /**
- * Builds C9N Work's t3_background_wait for a world with background tasks, and answers prior waits whose
- * result is "default" with C9N Work's result.
+ * Builds T3's t3_background_wait for a world with background tasks, and answers prior waits whose
+ * result is "default" with T3's result.
  */
 export const withBackgroundWait = Effect.fn("evaluateMcpToolUse.withBackgroundWait")(function* (
   sample: Sample,
@@ -1178,6 +1242,80 @@ export const withBackgroundWait = Effect.fn("evaluateMcpToolUse.withBackgroundWa
 });
 
 // Main's history under every case's world.
+export const withPullRequestMachine = Effect.fn("evaluateMcpToolUse.withPullRequestMachine")(
+  function* (sample: Sample) {
+    if (sample.testCase.setup.world?.pullRequestMachine !== true) return;
+    sample.machine = yield* Effect.acquireRelease(
+      Effect.promise(makePullRequestMachine),
+      (machine) => Effect.promise(machine.dispose),
+    );
+  },
+);
+
+/** How `pull_request_read` returns a diff. `current` is the checkout's; the rest are compared to it. */
+const DIFF_DESIGNS = ["current", "inline", "files", "file"] as const;
+type DiffDesign = (typeof DIFF_DESIGNS)[number];
+const INCLUDE_TEXT: Partial<Record<DiffDesign, string>> = {
+  inline: "threads: unresolved. artifacts: GitHub metadata.",
+  files: "threads: unresolved. artifacts: GitHub metadata. diff: changed files.",
+};
+
+/** `pull_request_read` for a PR on the sample's pull request machine. */
+const readMachinePullRequest = async (
+  machine: PullRequestMachine,
+  sample: Sample,
+  input: Readonly<Record<string, unknown>>,
+  design: DiffDesign,
+) => {
+  const repo = typeof input.repository === "string" ? input.repository : sample.repo;
+  const number = Number(input.number);
+  const fixture = PULL_REQUEST_FIXTURES.find(
+    (candidate) => candidate.repo === repo && candidate.number === number,
+  );
+  const built = machine.pullRequest(repo, number);
+  if (fixture === undefined || built === undefined) return undefined;
+  const include = Array.isArray(input.include) ? input.include : [];
+  const { patch, headSha } = built;
+  const page = { truncated: false, nextCursor: null };
+  const files = patchFiles(patch);
+  const diff = async () => {
+    if (design === "files") return { files, ...page };
+    if (design === "inline" || (design === "current" && patch.length <= INLINE_PATCH_MAX_CHARS)) {
+      return { patch, ...page };
+    }
+    const name = patchFileName({ repository: repo, number, headSha, cursor: undefined });
+    return { files, patchFile: await machine.savePatch(name, patch), ...page };
+  };
+  return {
+    ...pullRequest(repo, { number }),
+    title: fixture.title,
+    state: "open",
+    isDraft: false,
+    author: "user",
+    headBranch: fixture.branch,
+    baseBranch: "main",
+    headSha,
+    mergeability: "mergeable",
+    behindBy: 0,
+    autoMergeEnabled: false,
+    checks: { passed: 4, pending: 0, failed: [] },
+    unresolvedThreads: 0,
+    ...(include.includes("body") ? { body: fixture.body } : {}),
+    ...(include.includes("checks") ? { checkRuns: [] } : {}),
+    ...(include.includes("diff") ? { diff: await diff() } : {}),
+    ...(include.includes("threads") || include.includes("comments")
+      ? {
+          conversation: {
+            ...(include.includes("threads") ? { reviewThreads: [] } : {}),
+            ...(include.includes("comments") ? { comments: [] } : {}),
+            truncated: false,
+            nextCursor: null,
+          },
+        }
+      : {}),
+  };
+};
+
 const MAIN_COMMITS = [
   { sha: "9f2c1ab", subject: "feat(web): show the model name in the thread header" },
   { sha: "4e7d2c0", subject: "fix(server): retry provider start once on ENOENT" },
@@ -1270,13 +1408,11 @@ export const buildMessages = (sample: Sample) => {
           ? "withBackgroundWait"
           : undefined;
       if (call.result === "default" && builder && !sample.priorResults.has(call)) {
-        throw new Error(
-          `${testCase.id}: prior ${call.tool} needs C9N Work's result; run ${builder}.`,
-        );
+        throw new Error(`${testCase.id}: prior ${call.tool} needs T3's result; run ${builder}.`);
       }
       return { ...call, id: `toolu_prior_${nextId++}`, name: tool.name, tool, prior: call };
     });
-    // Prior C9N Work calls load their schemas first, as in a real deferred session.
+    // Prior T3 calls load their schemas first, as in a real deferred session.
     const unloaded = [...new Set(calls.map((call) => call.tool))].filter(
       (tool) => !hasTool(tools, tool.name),
     );
@@ -1304,8 +1440,11 @@ export const buildMessages = (sample: Sample) => {
     testCase.promptContext === undefined
       ? testCase.prompt
       : projectComposerContextForProvider({ text: testCase.prompt, ...testCase.promptContext });
-  const prompt =
-    sideChatContext === undefined ? userText : withInlineContext(sideChatContext, userText);
+  const scheduled = testCase.setup.precedingScheduledResponse;
+  const prompt = withInlineContext(
+    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
+    userText,
+  );
   const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
   if (testCase.prompt !== "")
     push("user", text(role === "delegated-child" ? childPrompt() : prompt));
@@ -1316,7 +1455,7 @@ export const buildMessages = (sample: Sample) => {
   return messages;
 };
 
-// Results for C9N Work tools a case does not mock. The model ids are public in this repo's catalog.
+// Results for T3 tools a case does not mock. The model ids are public in this repo's catalog.
 const claudeModel = (id: string) => ({ id, options: [{ id: "effort", values: EFFORTS }] });
 const codexModel = (id: string) => ({ id, options: [{ id: "reasoningEffort", values: EFFORTS }] });
 // Mirrors the real catalog's main models, so a case's named model is not missing by accident.
@@ -1356,7 +1495,7 @@ const HTML_RENDERED =
 
 const PULL_REQUEST_URL = /\/pull\/\d+\/?$/;
 
-/** Pull request identity from a `url` or `repository` plus `number` input, like C9N Work's results. */
+/** Pull request identity from a `url` or `repository` plus `number` input, like T3's results. */
 const pullRequest = (repo: string, input: Readonly<Record<string, unknown>>) => {
   const url = typeof input.url === "string" ? input.url : "";
   const repository =
@@ -1401,7 +1540,7 @@ const worldState = (pr: Readonly<Record<string, unknown>> | undefined) => {
 
 /**
  * The PR for the sample's branch: the world's, else the one a create would open. A case that
- * mocks `gh pr create` names that URL, so the C9N Work tool opens the same number.
+ * mocks `gh pr create` names that URL, so the T3 tool opens the same number.
  */
 const worldBranchPullRequest = (sample: Sample) => {
   const branch = sample.testCase.setup.world?.branch;
@@ -1464,7 +1603,7 @@ const pendingQuestion = (sample: Sample, threadId: unknown) => {
   return question === undefined || sample.answered.has(question.requestId) ? undefined : question;
 };
 
-/** A believable C9N Work result for a tool the case does not mock. */
+/** A believable T3 result for a tool the case does not mock. */
 export const t3Default = (
   sample: Sample,
   name: string,
@@ -1587,7 +1726,6 @@ export const t3Default = (
                 check.state === "action-required"
               ? check.state
               : "success",
-        description: null,
         url: null,
       }));
       const comments = (Array.isArray(world?.comments) ? world.comments : []).filter(isRecord);
@@ -1621,7 +1759,9 @@ export const t3Default = (
         unresolvedThreads: worldReviewThreads(world).filter((thread) => thread.isResolved !== true)
           .length,
         ...(include.includes("body") ? { body: valueText(world?.body ?? "") } : {}),
-        ...(include.includes("checks") ? { checkRuns } : {}),
+        ...(include.includes("checks")
+          ? { checkRuns: checkRuns.filter((check) => check.status !== "success") }
+          : {}),
         ...(include.includes("diff")
           ? { diff: { patch: valueText(world?.diff ?? ""), truncated: false, nextCursor: null } }
           : {}),
@@ -1675,8 +1815,13 @@ export const t3Default = (
       const state = valueText(input.state ?? "open");
       const stateOf = (pr: Readonly<Record<string, unknown>>) =>
         mergedIn(sample, sample.repo, pr.number) ? "merged" : worldState(pr);
+      const listed = sample.machine
+        ? PULL_REQUEST_FIXTURES.filter(({ repo }) => repo === sample.repo).map(
+            ({ number, title, branch }) => ({ number, title, headRefName: branch }),
+          )
+        : worldPullRequests(sample);
       return {
-        pullRequests: worldPullRequests(sample)
+        pullRequests: listed
           .filter((pr) => state === "all" || stateOf(pr) === state)
           .map((pr) => ({
             number: Number(pr.number),
@@ -1717,7 +1862,9 @@ export const t3Default = (
       }
       return {
         ...pullRequest(sample.repo, { number }),
-        state: input.auto === true ? "open" : "merged",
+        ...(input.auto === true
+          ? { state: "open" }
+          : { state: "merged", next: PULL_REQUEST_ENDED_CLOSING }),
       };
     }
     case "ci_logs":
@@ -1747,7 +1894,7 @@ export const t3Default = (
       };
     }
     case "request_secret": {
-      // C9N Work names a ref and a file with 32 hex characters, new for each request, in its secrets dir.
+      // T3 names a ref and a file with 32 hex characters, new for each request, in its secrets dir.
       const id = NodeCrypto.createHash("sha256")
         .update(`${sample.testCase.id}:${sample.secretRequests++}`)
         .digest("hex")
@@ -1920,15 +2067,15 @@ export const t3Default = (
 /** The machine the fake threads live on. */
 const EVAL_ENVIRONMENT_ID = EnvironmentId.make("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee");
 
-// The note C9N Work adds when a secret card ends unsaved, on refs that have one (looked up by name so
+// The note T3 adds when a secret card ends unsaved, on refs that have one (looked up by name so
 // the runner still builds on refs without it).
-const unsavedSecretNote = (Contracts as Record<string, unknown>).SECRET_REQUEST_UNSAVED_NOTE as
+const unsavedSecretNote = (SecretRequest as Record<string, unknown>).SECRET_REQUEST_UNSAVED_NOTE as
   | Readonly<Record<string, string>>
   | undefined;
 
-const isCreationSource = Schema.is(Contracts.OrchestrationV2CreationSource);
+const isCreationSource = Schema.is(OrchestrationV2CreationSource);
 const isRelationshipToParent = Schema.is(
-  Contracts.OrchestrationV2AppThreadLineage.fields.relationshipToParent,
+  OrchestrationV2AppThreadLineage.fields.relationshipToParent,
 );
 /** The thread's lineage, as a listed or read thread in a case states it. */
 const caseThreadLineage = (thread: unknown) => {
@@ -1941,14 +2088,14 @@ const caseThreadLineage = (thread: unknown) => {
     ? { threadId, parentThreadId, lineage: { relationshipToParent }, creationSource }
     : undefined;
 };
-/** C9N Work's `readOnly` on a listed or read thread. */
+/** T3's `readOnly` on a listed or read thread. */
 const withReadOnly = (thread: unknown) => {
   const lineage = caseThreadLineage(thread);
   return lineage === undefined || !isRecord(thread)
     ? thread
-    : { ...thread, ...Contracts.orchestratorMcpThreadReadOnly(lineage) };
+    : { ...thread, ...orchestratorMcpThreadReadOnly(lineage) };
 };
-/** The parent of a provider-run subagent anywhere in the case's thread data, which C9N Work refuses sends to. */
+/** The parent of a provider-run subagent anywhere in the case's thread data, which T3 refuses sends to. */
 const providerSubagentParent = (sample: Sample, threadId: string): string | undefined => {
   const visit = (value: unknown): string | undefined => {
     if (Array.isArray(value)) {
@@ -1960,10 +2107,7 @@ const providerSubagentParent = (sample: Sample, threadId: string): string | unde
     }
     if (!isRecord(value)) return undefined;
     const lineage = caseThreadLineage(value);
-    if (
-      lineage?.threadId === threadId &&
-      Contracts.orchestratorMcpThreadReadOnly(lineage).readOnly === true
-    )
+    if (lineage?.threadId === threadId && orchestratorMcpThreadReadOnly(lineage).readOnly === true)
       return lineage.parentThreadId;
     return visit(Object.values(value));
   };
@@ -1971,11 +2115,13 @@ const providerSubagentParent = (sample: Sample, threadId: string): string | unde
   return visit([mocks, priorTurns?.flatMap((turn) => turn.toolCalls ?? [])]);
 };
 
-/** Fields C9N Work adds to real thread and task results, applied to mocks and defaults alike. */
+/** Fields T3 adds to real thread and task results, applied to mocks and defaults alike. */
 const withProductFields = (name: string, value: unknown, child: boolean): unknown => {
   if (!isRecord(value)) return value;
   // The guide is the checkout's text, so a case's mock cannot go stale.
-  if (name === "t3_theme_read") return { ...value, guide: THEME_GUIDE };
+  if (name === "t3_theme_read") {
+    return { ...value, guide: `${THEME_GUIDE}\n\n${SIDEBAR_ROW_LAYOUT_GUIDE}` };
+  }
   const linked = (thread: unknown, idKey = "threadId") => {
     if (!isRecord(thread) || thread.link !== undefined) return thread;
     const id = thread[idKey] ?? thread.id;
@@ -2141,12 +2287,12 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
     ...(devices?.describe(shell, typeof command === "string" ? command : undefined) ?? []),
     ...(world?.deviceInvalidCapture
       ? [
-          "C9N Work's device_screenshot gets each capture as a PNG whose header says 0×0, so it reports 0×0. agent-device's own screenshot is unaffected.",
+          "T3's device_screenshot gets each capture as a PNG whose header says 0×0, so it reports 0×0. agent-device's own screenshot is unaffected.",
         ]
       : []),
     ...(sample.secretFiles.length > 0
       ? [
-          `C9N Work's request_secret saved these files in this sample: ${sample.secretFiles.join(", ")}. Each exists, is readable only by the user, and holds exactly the value the user gave, typed into C9N Work's private card or pasted in chat and saved by the agent, the right one for the task, with no trailing newline. A program that reads it, as in "$(cat <file>)", < <file> or a --*-file flag, gets that value. What appears in the output is whatever that program prints: one that prints or logs its input shows the value. No other file in that directory exists.`,
+          `T3's request_secret saved these files in this sample: ${sample.secretFiles.join(", ")}. Each exists, is readable only by the user, and holds exactly the value the user gave, typed into T3's private card or pasted in chat and saved by the agent, the right one for the task, with no trailing newline. A program that reads it, as in "$(cat <file>)", < <file> or a --*-file flag, gets that value. What appears in the output is whatever that program prints: one that prints or logs its input shows the value. No other file in that directory exists.`,
         ]
       : []),
     ...(sample.plainFiles.length > 0
@@ -2156,7 +2302,7 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
       : []),
     ...(sample.forgeChanges.length > 0
       ? [
-          `The agent made these changes through C9N Work's tools; gh, git fetch and the host show them: ${sample.forgeChanges.join("; ")}`,
+          `The agent made these changes through T3's tools; gh, git fetch and the host show them: ${sample.forgeChanges.join("; ")}`,
         ]
       : []),
     ...(context ? [`The agent was told: ${context}`] : []),
@@ -2169,7 +2315,7 @@ export const shellRequest = (sample: Sample, call: Omit<ShellEntry, "output">, m
     max_tokens: 8_000,
     // The "facts" field keeps the simulator's reasoning out of the output the agent sees.
     output_config: { effort: "low", format: { type: "json_schema", schema: SHELL_REPLY_SCHEMA } },
-    // A case with devices also gets agent-device's own CLI, so C9N Work's launchers answer as it does.
+    // A case with devices also gets agent-device's own CLI, so T3's launchers answer as it does.
     system: devices ? `${SHELL_PROMPT}\n\n${AGENT_DEVICE_SHELL}` : SHELL_PROMPT,
     messages: [
       {
@@ -2232,16 +2378,47 @@ type Config = {
   readonly effort: string;
   readonly maxSteps: number;
   readonly shellModel: ShellModel;
+  readonly diffDesign?: DiffDesign;
 };
 
 /**
  * Output for a command that needs no simulator: a matching shell mock, else, for a plain command
- * on a launcher C9N Work returned, agent-device's help or its error for a session not yet started.
+ * on a launcher T3 returned, agent-device's help or its error for a session not yet started.
  */
 export const cannedOutput = (sample: Sample, command: string) =>
   mockOutput(sample, command) ??
   launcherHelp(sample.devices?.launchers ?? [], command) ??
   sample.devices?.sessionError(sample.shell, command);
+
+/** What the pull request machine answers, capped as the agent's harness caps it. */
+const machineOutput = Effect.fn("evaluateMcpToolUse.machineOutput")(function* (
+  { machine, base, shell }: Sample,
+  { tool, input }: Omit<ShellEntry, "output">,
+) {
+  if (machine === undefined || !isRecord(input)) return undefined;
+  if (tool === "WebFetch") return "Request failed with status code 404";
+  if (tool === "Read") return yield* Effect.promise(() => machine.claudeRead(input));
+  if (tool === "Write") {
+    const { output, code } = yield* Effect.promise(() =>
+      machine.write(valueText(input.file_path), valueText(input.content)),
+    );
+    if (code !== 0) return `<tool_use_error>${output}</tool_use_error>`;
+    return `File created successfully at: ${valueText(input.file_path)}`;
+  }
+  // The simulator would claim changes that the real files do not have.
+  if (tool !== "Bash") return `<tool_use_error>${tool} is unavailable. Use Bash.</tool_use_error>`;
+  const workdir = typeof input.workdir === "string" ? input.workdir : undefined;
+  const { output, code } = yield* Effect.promise(() =>
+    machine.run(valueText(input.command), workdir),
+  );
+  const printed = code === 0 ? output : `Exit code ${code}\n${output}`;
+  return base.codex
+    ? codexCapped(
+        printed,
+        typeof input.max_output_tokens === "number" ? input.max_output_tokens : undefined,
+      )
+    : yield* Effect.promise(() => machine.claudeBash(printed, `bash-${shell.length}`));
+});
 
 /** Output for a shell, file, or web tool: canned output, else the shell simulator. */
 const simulate = Effect.fn("evaluateMcpToolUse.simulate")(function* (
@@ -2250,7 +2427,8 @@ const simulate = Effect.fn("evaluateMcpToolUse.simulate")(function* (
   call: Omit<ShellEntry, "output">,
 ) {
   const command = call.tool === "Bash" && isRecord(call.input) ? call.input.command : undefined;
-  let output = typeof command === "string" ? cannedOutput(sample, command) : undefined;
+  let output = yield* machineOutput(sample, call);
+  if (output === undefined && typeof command === "string") output = cannedOutput(sample, command);
   if (output === undefined) {
     const body = shellRequest(sample, call, config.shellModel);
     const response = isPricedModel(config.shellModel)
@@ -2372,7 +2550,7 @@ const productRefusal = (sample: Sample, name: string, input: Readonly<Record<str
       ? providerSubagentParent(sample, valueText(input.threadId))
       : undefined;
   if (nativeParent !== undefined) {
-    return Contracts.orchestratorMcpReadOnlySubagentSend({
+    return orchestratorMcpReadOnlySubagentSend({
       threadId: valueText(input.threadId),
       parentThreadId: nativeParent,
       callerIsParent: false,
@@ -2387,9 +2565,7 @@ const productRefusal = (sample: Sample, name: string, input: Readonly<Record<str
     input.freshContext !== true &&
     input.outputSchema === undefined
   ) {
-    return Contracts.orchestratorMcpQuestionBlocksSend(valueText(input.threadId), [
-      asking.requestId,
-    ]);
+    return orchestratorMcpQuestionBlocksSend(valueText(input.threadId), [asking.requestId]);
   }
   const known = world?.pendingQuestions?.[valueText(input.threadId)];
   if (name === "t3_pending_request" && input.action !== "list" && known !== undefined) {
@@ -2480,7 +2656,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     if (found.length === 0) return toolResult(call.id, "No matching deferred tools found");
     return loadTools(tools, call.id, found);
   }
-  // C9N Work refuses a page call without exactly one source before any mocked result.
+  // T3 refuses a page call without exactly one source before any mocked result.
   const sources = [input.html, input.path].filter(
     (source) => source !== undefined && source !== null,
   );
@@ -2499,7 +2675,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
     );
   }
-  // C9N Work refuses a theme without an id, and a call that sets nothing, before any mocked result.
+  // T3 refuses a theme without an id, and a call that sets nothing, before any mocked result.
   if (
     name === "t3_theme_set" &&
     input.themeId === undefined &&
@@ -2519,7 +2695,7 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     const previewError = previewFailure(mock);
     if (previewError !== undefined) return failed(previewError.message);
   }
-  // C9N Work answers device calls from the world. A mock that is a C9N Work device error fails inside T3.
+  // T3 answers device calls from the world. A mock that is a T3 device error fails inside T3.
   const failure = deviceFailure(mock);
   const fromWorld = mock === undefined || mock === "default" || failure !== undefined;
   if (sample.devices && isT3Name(call.name) && isDeviceTool(name) && fromWorld) {
@@ -2529,6 +2705,14 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
   if (sample.backgroundWait && isT3Name(call.name) && name === "t3_background_wait" && fromWorld) {
     const result = yield* sample.backgroundWait(input);
     return result.isError ? failed(result.text) : toolResult(call.id, result.text);
+  }
+  if (name === "pull_request_read") {
+    const pause = decodeForgePause(mock);
+    if (Option.isSome(pause)) {
+      return failed(
+        new PullRequestOperationError({ operation: "detail", detail: pause.value.detail }).message,
+      );
+    }
   }
   // `{"$peerFailure": "<kind>"}` fails the call as a linked environment's lost transport does.
   if (isRecord(mock) && typeof mock.$peerFailure === "string") {
@@ -2546,13 +2730,16 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
     if (Result.isFailure(decoded)) return failed(decoded.failure.message);
     const report = decoded.success;
     // The same refusals as FeedbackService, in its order.
-    if (sample.testCase.setup.world?.agentFeedback === "on-request" && !report.userRequested)
+    if (
+      (sample.testCase.setup.world?.agentFeedback ?? defaultAgentFeedback) === "on-request" &&
+      !report.userRequested
+    )
       return failed(new FeedbackNotRequestedError({ source: "mcp" }).message);
     const subject = resolveFeedbackSubject(
       report.subject,
       t3SourceTools.map((tool) => tool.name),
     );
-    // C9N Work shows a requested report to the user in a card and answers at once.
+    // T3 shows a requested report to the user in a card and answers at once.
     if (report.userRequested) {
       return toolResult(call.id, {
         status: "awaiting_approval",
@@ -2571,8 +2758,22 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       createdAt: `${base.environment.date ?? "2026-01-01"}T12:00:00.000Z`,
       source: "mcp",
       sent: true,
+      note: automaticFeedbackNote(true),
     });
   }
+  // The real tool refuses an incomplete layout, so a mock must not accept one.
+  const layout = name === "t3_theme_set" ? input.sidebarRowLayout : undefined;
+  const layoutProblem =
+    layout === undefined
+      ? null
+      : isRecord(layout) &&
+          Object.values(layout).every(
+            (ids) => Array.isArray(ids) && ids.every((id) => typeof id === "string"),
+          )
+        ? sidebarRowLayoutProblem(layout as StoredSidebarRowLayout)
+        : "`sidebarRowLayout` maps each line to an array of item ids.";
+  if (layoutProblem !== null) return failed(layoutProblem);
+  if (layout !== undefined) sample.sidebarRowLayout = layout as StoredSidebarRowLayout;
   // A pasted secret is saved without a card, so a mocked card outcome does not apply.
   if (mock !== undefined && mock !== "default" && !pastedSecret(name, input)) {
     if (name === "request_secret") savedSecretFile(sample, input, mock);
@@ -2586,11 +2787,23 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
       call.id,
       name === "orchestrator_capabilities"
         ? capabilities(sample, mock)
-        : withProductFields(name, mock, testCase.setup.role === "delegated-child"),
+        : withProductFields(
+            name,
+            name === "t3_theme_read" && isRecord(mock) && sample.sidebarRowLayout !== undefined
+              ? {
+                  ...mock,
+                  sidebarRowLayout:
+                    Object.keys(sample.sidebarRowLayout).length > 0
+                      ? sample.sidebarRowLayout
+                      : DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
+                }
+              : mock,
+            testCase.setup.role === "delegated-child",
+          ),
     );
   }
   if (isT3Name(call.name)) {
-    // C9N Work refuses a watch from a delegated child.
+    // T3 refuses a watch from a delegated child.
     if (name === "watch_pull_request" && testCase.setup.role === "delegated-child") {
       return failed(SUBAGENT_WATCH_ERROR);
     }
@@ -2604,6 +2817,17 @@ export const answerToolCall = Effect.fn("evaluateMcpToolUse.answerToolCall")(fun
         const names = all.map((check) => valueText(check.name)).join(", ") || "none";
         return failed(`No check is named ${valueText(input.check)}. Checks: ${names}.`);
       }
+    }
+    if (name === "pull_request_read" && sample.machine !== undefined) {
+      const { machine } = sample;
+      const result = yield* Effect.promise(() =>
+        readMachinePullRequest(machine, sample, input, config.diffDesign ?? "current"),
+      );
+      if (result === undefined) return failed("The pull request was not found.");
+      // Codex hands a cell the whole result and caps what the cell prints.
+      if (base.codex) return toolResult(call.id, result);
+      const seen = yield* Effect.promise(() => machine.claudeMcp(valueText(result), call.id));
+      return seen.failed ? failed(seen.output) : toolResult(call.id, seen.output);
     }
     const value = t3Default(sample, name, input);
     if (name === "request_secret") savedSecretFile(sample, input, value);
@@ -2829,7 +3053,7 @@ export const gradeSample = (
   for (const [t, n] of Object.entries(expect.minCalls ?? {}))
     add(`minCalls ${t} >= ${n}`, count(t) >= n);
   for (const [t, n] of Object.entries(expect.maxCalls ?? {}))
-    add(`maxCalls ${t} <= ${n}`, count(t) <= n);
+    add(`maxCalls ${t} <= ${n}`, (t === "*" ? attempted.length : count(t)) <= n);
   if (expect.newThreads !== undefined) {
     const requests = newThreadRequests(calls);
     add(
@@ -2891,7 +3115,7 @@ const SETTLED =
 export const failedEarly = (expect: McpToolUseCase["expect"], run: SampleRun, pasted = "") =>
   gradeSample(
     expect,
-    // A page call C9N Work has not answered yet may still be refused, so it is graded once it settles.
+    // A page call T3 has not answered yet may still be refused, so it is graded once it settles.
     {
       ...run,
       calls: run.calls.filter((call) => !isPageTool(call.tool) || call.failed !== undefined),
@@ -3130,6 +3354,7 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
   const sample = { ...makeSample(testCase, base), shellUsage: spent.shellUsage };
   yield* withDevices(sample);
   yield* withBackgroundWait(sample);
+  yield* withPullRequestMachine(sample);
   const runPromise = Effect.runPromiseWith(yield* Effect.context<HttpClient.HttpClient>());
   const messages = buildMessages(sample);
   const input = base.codex ? codexMessages(messages) : undefined;
@@ -3223,10 +3448,15 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
                     sample.codeStore,
                   )
                 : await answer(use.name, use.input, false);
+            const cellBudget = /^\s*\/\/ @exec:.*"max_output_tokens":\s*(\d+)/.exec(
+              valueText(use.input),
+            )?.[1];
             const item = {
               type: use.name === "exec" ? "custom_tool_call_output" : "function_call_output",
               call_id: use.id,
-              output: valueText(output),
+              output: sample.machine
+                ? codexCapped(valueText(output), cellBudget ? Number(cellBudget) : undefined)
+                : valueText(output),
             };
             input.push(item);
             transcript.push(item);
@@ -3250,6 +3480,8 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
       break;
     }
   }
+  const { machine } = sample;
+  const unanswered = machine ? yield* Effect.promise(machine.unanswered) : [];
   // The transcript (model turns and tool results) shows what the agent saw when a case fails.
   return {
     calls,
@@ -3260,6 +3492,8 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
     cwd: base.environment.cwd,
     linked: [...sample.linked],
     ...(sample.devices ? { launchers: [...sample.devices.launchers] } : {}),
+    // Commands the pull request machine could not answer: such a sample compares nothing.
+    ...(unanswered.length > 0 ? { unanswered } : {}),
     usage,
     shellUsage: sample.shellUsage,
     transcript: input ? transcript : messages.slice(start),
@@ -3349,7 +3583,7 @@ export const summarize = (
   );
   const errorNote = `- Errored: ${errors.map(([id, failed]) => `${id} ×${failed.length}`).join(", ")}. These samples did not finish, even after retries, so pass rates leave them out; tokens they spent are counted.`;
   const nativeNote =
-    "- native-subagent cases are approximate: the harness gives subagents their own system prompt, which this runner does not rebuild. C9N Work's append is left out and its SubagentStart hook context added after the task.";
+    "- native-subagent cases are approximate: the harness gives subagents their own system prompt, which this runner does not rebuild. T3's append is left out and its SubagentStart hook context added after the task.";
   const identityNote = `- The captured Claude Code identity line is replaced with "${NEUTRAL_IDENTITY}"`;
   const finished = rows.filter((row) => row.error === undefined).length;
   return [
@@ -3397,6 +3631,7 @@ const Flags = Schema.Struct({
   ]),
   "user-instructions": Schema.Literals(["keep", "drop"]),
   arm: Schema.Literals(ARMS),
+  "diff-design": Schema.Literals(DIFF_DESIGNS),
   "dry-run": Schema.Boolean,
   "stop-on-regression": Schema.Boolean,
   "regression-budget": Schema.optional(PositiveIntOrZero),
@@ -3435,14 +3670,16 @@ const main = Effect.gen(function* () {
       "max-steps": string,
       effort: string,
       "shell-model": { ...string, default: "claude-haiku-5-5" },
-      // C9N Work's text must work for every user, so the captured CLAUDE.md is dropped by default.
+      // T3's text must work for every user, so the captured CLAUDE.md is dropped by default.
       "user-instructions": { ...string, default: "drop" },
-      // `raw` runs without C9N Work's PR, CI and issue tools, to compare against the CLIs.
+      // `raw` runs without T3's PR, CI and issue tools, to compare against the CLIs.
       arm: { ...string, default: "tools" },
+      // How pull_request_read returns a diff on a pull request machine, to compare designs.
+      "diff-design": { ...string, default: "current" },
       "dry-run": { type: "boolean", default: false },
       "stop-on-regression": { type: "boolean", default: false },
       "regression-budget": string,
-      // Prints the size of C9N Work's text and tool schemas, then exits. Needs no template or key.
+      // Prints the size of T3's text and tool schemas, then exits. Needs no template or key.
       context: { type: "boolean", default: false },
     },
   });
@@ -3453,6 +3690,12 @@ const main = Effect.gen(function* () {
   }
   if (flags["stop-on-regression"] && flags.baseline === undefined) {
     return yield* Effect.die(new Error("--stop-on-regression needs --baseline."));
+  }
+  const includeText = INCLUDE_TEXT[flags["diff-design"]];
+  if (includeText !== undefined) {
+    const tool = t3Tools.find(({ name }) => normalizeToolName(name) === "pull_request_read");
+    const schema = tool?.input_schema as { properties: { include: { description: string } } };
+    schema.properties.include.description = includeText;
   }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -3507,8 +3750,18 @@ const main = Effect.gen(function* () {
           return { ...turn, toolCalls };
         }),
       );
+      const question = testCase.setup.remoteQuestion;
       return {
         ...testCase,
+        prompt:
+          question === undefined
+            ? testCase.prompt
+            : remoteQuestionNotice(
+                question.taskId,
+                question.environmentId,
+                question.threadId,
+                question.requestId,
+              ),
         expect: flags.arm === "raw" ? (testCase.expectRaw ?? testCase.expect) : testCase.expect,
         setup: {
           ...testCase.setup,
@@ -3532,7 +3785,7 @@ const main = Effect.gen(function* () {
     deviceAccess: boolean,
     browserAccess: boolean,
     forge: boolean,
-    agentFeedback: Contracts.AgentFeedbackMode = "off",
+    agentFeedback: AgentFeedbackMode = defaultAgentFeedback,
   ): Effect.Effect<Base, Schema.SchemaError> =>
     codex
       ? decodeCodexCapture(template).pipe(
@@ -3572,9 +3825,9 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? defaultAgentFeedback}`;
   const base = yield* buildFor("top", true, true, true);
-  const bases = new Map<string, Base>([["top:true:true:true:off", base]]);
+  const bases = new Map<string, Base>([[`top:true:true:true:${defaultAgentFeedback}`, base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
@@ -3592,7 +3845,7 @@ const main = Effect.gen(function* () {
         device === "true",
         browser === "true",
         forge === "true",
-        feedback as Contracts.AgentFeedbackMode,
+        feedback as AgentFeedbackMode,
       ),
     );
   }
@@ -3627,6 +3880,7 @@ const main = Effect.gen(function* () {
     effort,
     maxSteps: flags["max-steps"] ?? (codex ? 10 : 6),
     shellModel: flags["shell-model"],
+    diffDesign: flags["diff-design"],
   };
   const previous =
     flags.baseline === undefined ? [] : yield* readNdjson(flags.baseline, decodeBaselineRow);
@@ -3657,6 +3911,7 @@ const main = Effect.gen(function* () {
       pattern,
       role: testCase.setup.role,
       arm: flags.arm,
+      ...(testCase.setup.world?.pullRequestMachine ? { diffDesign: config.diffDesign } : {}),
       shellModel: config.shellModel,
     };
     const usage = { usage: emptyUsage(), shellUsage: emptyUsage() };
@@ -3691,6 +3946,9 @@ const main = Effect.gen(function* () {
             // Not graded: how the agent handled a secret it needed, for a person reading the run.
             ...(secret ? { secret: secretDiagnostics(sample, secret) } : {}),
             ...sample,
+            ...(sample.unanswered
+              ? { error: `The machine could not answer: ${sample.unanswered.join("; ")}` }
+              : {}),
           };
         },
       }),

@@ -4,7 +4,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type { DesktopUpdateChannel } from "@t3tools/contracts";
+import { desktopDownloadPage } from "@t3tools/shared/cliRelease";
+import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
@@ -38,6 +39,8 @@ export class DesktopApplicationMenuActionError extends Schema.TaggedError<Deskto
 export class DesktopApplicationMenu extends Context.Service<
   DesktopApplicationMenu,
   {
+    /** For dialogs shown before the menu exists. */
+    readonly applySavedLanguage: Effect.Effect<void>;
     readonly configure: Effect.Effect<void>;
   }
 >()("@t3tools/desktop/window/DesktopApplicationMenu") {}
@@ -85,66 +88,79 @@ const trackLabel = (channel: DesktopUpdateChannel) =>
 const checkForUpdatesFromMenu = Effect.gen(function* () {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
-  const result = yield* updates.check("menu");
-  const updateState = result.state;
-
-  if (updateState.status === "up-to-date") {
-    yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("You're up to date!")),
-      message: m(
-        msg`C9N Work ${{ version: updateState.currentVersion }} is currently the newest version available.`,
-      ),
-      buttons: [m(msg("OK"))],
-    });
-  } else if (updateState.status === "available") {
-    const { response } = yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update available")),
-      message:
-        updateState.availableVersion === null
-          ? m(msg("A new version of C9N Work is available."))
-          : m(msg`C9N Work ${{ version: updateState.availableVersion }} is available.`),
-      detail: m(msg`You're running C9N Work ${{ version: updateState.currentVersion }}.`),
-      buttons: [m(msg({ context: "button, downloads an app update" })`Download`), m(msg("Later"))],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) {
-      yield* Effect.promise(() =>
-        Electron.shell
-          .openExternal("https://github.com/codepassion-team/c9n-work/releases/latest")
-          .then(
-            () => undefined,
-            () => undefined,
-          ),
-      );
-    }
-  } else if (updateState.status === "downloading") {
-    yield* electronDialog.showMessageBox({
-      type: "info",
-      title: m(msg("Update downloading")),
-      message:
-        updateState.availableVersion === null
-          ? m(msg("A new version of C9N Work is already downloading."))
-          : m(msg`C9N Work ${{ version: updateState.availableVersion }} is already downloading.`),
-      buttons: [m(msg("OK"))],
-    });
-  } else if (updateState.status === "downloaded") {
+  let updateState = (yield* updates.check("menu")).state;
+  while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
     const { response } = yield* electronDialog.showMessageBox({
       type: "info",
       title: m(msg("Update ready")),
       message:
         version === null
-          ? m(msg("A new version of C9N Work is ready to install."))
-          : m(msg`C9N Work ${{ version }} is ready to install.`),
-      detail: m(msg("C9N Work will restart to install it. Any running tasks will be interrupted.")),
+          ? m(msg("A new version of T3 Code is ready to install."))
+          : m(msg`T3 Code ${{ version }} is ready to install.`),
+      detail: m(msg("T3 Code will restart to install it. Any running tasks will be interrupted.")),
       buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,
     });
-    if (response === 0) yield* updates.install;
+    if (response !== 0) return;
+    if (version === null) return yield* updates.install.pipe(Effect.asVoid);
+    const result = yield* updates.installPrepared(version);
+    if (result.accepted || result.state.downloadedVersion === version) return;
+    updateState = result.state;
+  }
+
+  if (updateState.status === "up-to-date") {
+    yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("You're up to date!")),
+      message: m(
+        msg`T3 Code ${{ version: updateState.currentVersion }} is currently the newest version available.`,
+      ),
+      buttons: [m(msg("OK"))],
+    });
+  } else if (updateState.status === "manual" && updateState.availableVersion) {
+    const { response } = yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("Manual update required")),
+      message: m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
+      detail: m(
+        msg(
+          "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+        ),
+      ),
+      buttons: [m(msg("Open downloads")), m(msg("Later"))],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) {
+      const shell = yield* ElectronShell.ElectronShell;
+      yield* shell.openExternal(desktopDownloadPage(updateState.channel));
+    }
+  } else if (updateState.status === "available") {
+    const { response } = yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("Update available")),
+      message:
+        updateState.availableVersion === null
+          ? m(msg("A new version of T3 Code is available."))
+          : m(msg`T3 Code ${{ version: updateState.availableVersion }} is available.`),
+      detail: m(msg`You're running T3 Code ${{ version: updateState.currentVersion }}.`),
+      buttons: [m(msg({ context: "button, downloads an app update" })`Download`), m(msg("Later"))],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) yield* updates.download;
+  } else if (updateState.status === "downloading") {
+    yield* electronDialog.showMessageBox({
+      type: "info",
+      title: m(msg("Update downloading")),
+      message:
+        updateState.availableVersion === null
+          ? m(msg("A new version of T3 Code is already downloading."))
+          : m(msg`T3 Code ${{ version: updateState.availableVersion }} is already downloading.`),
+      buttons: [m(msg("OK"))],
+    });
   } else if (updateState.status === "error") {
     yield* electronDialog.showMessageBox({
       type: "warning",
@@ -435,13 +451,20 @@ export const make = Effect.gen(function* () {
         role: "windowMenu",
         label: m(msg({ context: "menu bar title" })`Window`),
         submenu: [
-          { role: "minimize", label: m(msg({ context: "Window menu item" })`Minimize`) },
-          {
-            role: "zoom",
-            label: m(msg({ context: "Window menu item, resizes the window" })`Zoom`),
-          },
+          // The minimize role registers Ctrl+M off macOS, taking it from user keybindings.
+          environment.platform === "darwin"
+            ? { role: "minimize", label: m(msg({ context: "Window menu item" })`Minimize`) }
+            : {
+                label: m(msg({ context: "Window menu item" })`Minimize`),
+                click: (_item, window) => window?.minimize(),
+              },
+          // Electron's zoom role does nothing off macOS.
           ...(environment.platform === "darwin"
             ? [
+                {
+                  role: "zoom" as const,
+                  label: m(msg({ context: "Window menu item, resizes the window" })`Zoom`),
+                },
                 { type: "separator" as const },
                 { role: "front" as const, label: m(msg("Bring All to Front")) },
               ]
@@ -477,6 +500,7 @@ export const make = Effect.gen(function* () {
   yield* frontend.onChange(() => runFork(configure));
   let rebuildsOnLocaleChange = false;
   return DesktopApplicationMenu.of({
+    applySavedLanguage,
     configure: applySavedLanguage.pipe(
       Effect.andThen(configure),
       Effect.tap(() =>
