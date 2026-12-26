@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import type * as Electron from "electron";
 import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -223,14 +224,26 @@ export const awaitHomeAvailable = Effect.fn("DesktopHomeOwner.awaitHomeAvailable
   return true;
 });
 
-export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
-  Option.match(owner, {
-    onNone: () =>
-      m(
+/**
+ * For a home whose owner is unknown. `baseDir` is the C9N Work home itself (not its `userdata`), or null
+ * when the backend's home is not known here, as for a WSL distro without an absolute T3CODE_HOME.
+ */
+export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
+  baseDir === null
+    ? m(
         msg(
           "Another C9N Work server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's C9N Work home to each command. Then reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.",
         ),
-      ),
+      )
+    : m(
+        msg`Another C9N Work server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`t3 update\`. If the older launcher cannot update, run \`t3 service uninstall\` and optionally reinstall with \`t3 service install\` from a current CLI. Use \`npx t3@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.`,
+      );
+
+/** `baseDir` is the C9N Work home itself, not its `userdata` state directory. */
+export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: string): string => {
+  const uninstallCommand = `t3 service uninstall --base-dir "${baseDir}"`;
+  return Option.match(owner, {
+    onNone: () => unknownHomeOwnerMessage(baseDir),
     onSome: (owner) => {
       const variables = {
         pid: String(owner.pid),
@@ -240,10 +253,10 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The C9N Work background service is using this C9N Work home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this C9N Work home, and reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The C9N Work background service is using this C9N Work home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.`,
             )
           : m(
-              msg`The C9N Work background service is using this C9N Work home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this C9N Work home, and reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The C9N Work background service is using this C9N Work home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`${{ command: uninstallCommand }}\` and reopen C9N Work. You can also set a separate T3CODE_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
@@ -255,3 +268,20 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
           );
     },
   });
+};
+
+export const TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE = 0;
+
+/** Offers to open without a local server while the background service owns this C9N Work home. */
+export const serviceOwnedHomePrompt = (): Electron.MessageBoxOptions => ({
+  type: "warning",
+  message: m(msg("Turn off local environment?")),
+  detail: m(
+    msg(
+      "The background service is already running, so C9N Work can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
+    ),
+  ),
+  buttons: [m(msg("Turn off and open")), m(msg({ context: "button, quits the app" })`Quit`)],
+  defaultId: TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE,
+  cancelId: 1,
+});

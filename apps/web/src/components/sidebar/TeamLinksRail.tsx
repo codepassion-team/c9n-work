@@ -1,10 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, useGT, useMessages } from "gt-react";
+import { type M, msg, useGT, useMessages } from "gt-react";
 import { memo } from "react";
 
-import { m } from "../../i18n/messages";
 import { readLocalApi } from "../../localApi";
 import { environmentPresentations } from "../../state/presentation";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -31,7 +30,7 @@ const TONE_COLOR: Record<UsageRingTone, string> = {
 
 const RING_RADII = [16, 12] as const;
 
-function openTeamLink(url: string) {
+function openTeamLink(url: string, m: M) {
   void readLocalApi()
     ?.shell.openExternal(url)
     .catch((error: unknown) =>
@@ -132,7 +131,7 @@ export const TeamLinksRail = memo(function TeamLinksRail() {
                 className={RAIL_BUTTON_CLASS}
                 onClick={(event) => {
                   event.preventDefault();
-                  openTeamLink(link.url);
+                  openTeamLink(link.url, messages);
                 }}
               />
             }

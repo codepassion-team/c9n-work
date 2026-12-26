@@ -6,9 +6,9 @@ import {
   type LimitPoolWindow,
   type LimitPresentations,
 } from "@t3tools/shared/usageLimits";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const USAGE_RING_WARNING_PERCENT = 75;
 const USAGE_RING_CRITICAL_PERCENT = 90;
@@ -90,7 +90,7 @@ export function collectUsageRings(presentations: LimitPresentations): readonly U
 export function usageRingText(
   ring: UsageRing,
   providerLabel: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly lines: readonly string[]; readonly ariaLabel: string } {
   const lines = ring.windows.map((window) =>
     resolve(
