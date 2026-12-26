@@ -30,13 +30,22 @@ The tunnel is up, but C9N Work didn't respond on `127.0.0.1` (crashed, starting 
 
 Restart C9N Work on the host (`t3 service restart` for a background service) and run `t3 connect status`.
 
+## C9N Work on the host returned an error
+
+The host answered but couldn't complete the request. A full disk on the host is one cause.
+
+1. Check that the host has free disk space.
+2. Restart C9N Work on the host (`t3 service restart` for a background service).
+3. If it keeps failing, copy the diagnostics from **Details** and look for the trace ID in C9N Work's log on the host.
+
 ## The C9N Connect address does not resolve or answer
 
 The host's C9N Connect address failed DNS, TLS, connection, or timed out.
 
 1. Confirm the host is online and run `t3 connect status`.
 2. If only the host fails, check DNS/VPN/proxy (stale DNS caches clear in ~30 minutes).
-3. If the address no longer points to this host, re-link it: toggle **C9N Connect** off and on in **Settings → Sharing & access**, or run `t3 connect link` and restart the server.
+3. If the address is missing from public DNS, wait: the host asks C9N Connect to publish it again after 5 minutes, and it can take 30 more to appear everywhere.
+4. If the address no longer points to this host, re-link it: toggle **C9N Connect** off and on in **Settings → Sharing & access**, or run `t3 connect link` and restart the server.
 
 ## This device can't reach C9N Connect
 

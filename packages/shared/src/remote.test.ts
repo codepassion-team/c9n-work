@@ -71,7 +71,7 @@ describe("remote", () => {
     const appLink = buildPairingAppLink(pairingUrl);
     expect(appLink.startsWith("c9n://pair?")).toBe(true);
     expect(readPairingAppLink(appLink)).toBe(pairingUrl);
-    expect(readPairingAppLink(appLink.replace("t3code:", "t3code-dev:"))).toBe(pairingUrl);
+    expect(readPairingAppLink(appLink.replace("c9n:", "c9n-dev:"))).toBe(pairingUrl);
     expect(readPairingAppLink("c9n://pair")).toBeNull();
     expect(readPairingAppLink(appLink.replace("//pair?", "//pair/other?"))).toBeNull();
     expect(

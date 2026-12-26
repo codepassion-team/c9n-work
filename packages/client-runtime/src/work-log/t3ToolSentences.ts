@@ -1991,4 +1991,38 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         )}`,
     },
   ],
+  [
+    "Write\nWriting\nWrote\nT3 feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing C9N Work feedback",
+            completed: "Wrote C9N Work feedback",
+            failed: "Failed to write C9N Work feedback",
+            declined: "Declined to write C9N Work feedback",
+            stopped: "Stopped writing C9N Work feedback",
+            other: "Writing C9N Work feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nT3 tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching C9N Work tools",
+            completed: "Searched C9N Work tools",
+            failed: "Failed to search C9N Work tools",
+            declined: "Declined to search C9N Work tools",
+            stopped: "Stopped searching C9N Work tools",
+            other: "Searching C9N Work tools",
+          },
+        )}`,
+    },
+  ],
 ]);

@@ -1,4 +1,4 @@
-import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts";
+import { AgentFeedbackKind, AgentFeedbackTrace } from "@t3tools/contracts/agentFeedback";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -50,10 +50,16 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-/** What `t3_feedback` answers: the report, with only the size of what its trace attached. */
+export const automaticFeedbackNote = (sent: boolean) =>
+  sent
+    ? "Queued metadata for delivery, including kind and subject. The report text (expected, actual, workaround), threadId, id and createdAt stayed local. No conversation was sent."
+    : "Saved locally. Nothing was sent.";
+
+/** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
+  note: Schema.optionalKey(Schema.String),
   trace: Schema.NullOr(FeedbackTrace.mapFields(Struct.omit(["entries"]))),
 });
 
@@ -68,7 +74,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in C9N Work under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in C9N Work under Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -154,7 +160,10 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work environment link",
   "c9n-work environment list",
   "c9n-work environment unlink",
+  "c9n-work mcp",
+  "c9n-work mcp url",
   "c9n-work browser",
+  "c9n-work browser open",
   "c9n-work browser setup",
   "c9n-work project",
   "c9n-work project add",
@@ -166,6 +175,12 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work thread send",
   "c9n-work thread show",
   "c9n-work thread configure",
+  "c9n-work thread settle",
+  "c9n-work thread unsettle",
+  "c9n-work usage",
+  "c9n-work usage limits",
+  "c9n-work usage tokens",
+  "c9n-work usage cost",
   "c9n-work feedback",
   "c9n-work feedback list",
   "c9n-work workflow",
@@ -205,6 +220,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "c9n-work policy check",
   "c9n-work policy templates",
   "c9n-work policy settings",
+  "c9n-work policy sign",
   "c9n-work triage",
   "c9n-work connect",
   "c9n-work connect link",

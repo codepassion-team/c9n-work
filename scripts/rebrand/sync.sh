@@ -6,6 +6,8 @@ cd "$(dirname "$0")/../.."
 node scripts/rebrand/c9n-work.mjs apply
 for app in web mobile desktop; do (cd "apps/$app" && vp run i18n:generate); done
 node scripts/rebrand/c9n-work.mjs i18n-remap "${1:-upstream/main}"
+# The mobile apps' year in review is a built bundle that holds the web app's texts and catalogs.
+node scripts/generate-mobile-wrapped.ts
 vp run icons:export
 vp run icons:export:android
 node scripts/rebrand/c9n-work.mjs mac-icons
@@ -16,3 +18,5 @@ git diff --name-only --diff-filter=AMR -z -- '*.ts' '*.tsx' '*.js' '*.mjs' '*.cj
 git diff --name-only --diff-filter=AMR -z -- '*.rs' | xargs -0 -r rustfmt --edition 2024
 node scripts/rebrand/c9n-work.mjs check
 node scripts/rebrand/c9n-work.mjs i18n-audit "${1:-upstream/main}"
+# Texts only this fork has are not in upstream's catalogs.
+node scripts/rebrand/c9n-work.mjs i18n-audit origin/main "${1:-upstream/main}"
