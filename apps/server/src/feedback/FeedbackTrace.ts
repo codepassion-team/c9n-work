@@ -24,7 +24,7 @@ export const FEEDBACK_TRACE_ITEM_TYPES = [
 ] as const satisfies ReadonlyArray<OrchestrationV2TurnItem["type"]>;
 
 // Claude, Codex and Copilot namespace or mark tools from other MCP servers; other harnesses name them
-// like built-ins, so there every tool that is not T3's could be one.
+// like built-ins, so there every tool that is not C9N Work's could be one.
 const NAMES_BUILT_IN_TOOLS: ReadonlySet<string> = new Set([
   "claudeAgent",
   "codex",

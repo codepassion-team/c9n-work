@@ -57,7 +57,7 @@ export function ConnectDeviceApprovalSettings({
   };
 
   return (
-    <SettingsSection id="connect-devices" title={gt`T3 Connect devices`}>
+    <SettingsSection id="connect-devices" title={gt`C9N Connect devices`}>
       {requests.map((request) => {
         const connectRequest = request.connectDeviceRequest;
         if (!connectRequest) return null;

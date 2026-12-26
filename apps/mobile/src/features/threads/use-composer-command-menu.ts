@@ -153,7 +153,7 @@ export function buildComposerSlashCommandItems(
     readonly hasThread: boolean;
     readonly hasCompactableConversation?: boolean;
     readonly offersUsageLimits?: boolean;
-    /** T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live. */
+    /** C9N Work's `/clear` replaces the provider's, which would clear a session C9N Work still treats as live. */
     readonly offersFreshSession?: boolean;
     readonly offersFork?: boolean;
     readonly offersSideChat?: boolean;
@@ -182,7 +182,7 @@ export function buildComposerSlashCommandItems(
       type: "slash-command",
       command: "wrapped",
       label: "/wrapped",
-      description: resolve(msg("Open your T3 Code Wrapped 2026")),
+      description: resolve(msg("Open your C9N Work Wrapped 2026")),
     });
   }
 

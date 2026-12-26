@@ -30,7 +30,7 @@ import {
 } from "./connectDeviceApproval";
 
 /**
- * Asks to approve T3 Connect devices waiting on hosts that require it and this phone manages,
+ * Asks to approve C9N Connect devices waiting on hosts that require it and this phone manages,
  * and tells it about devices that got in on hosts that do not.
  */
 export function ConnectDeviceApprovalCoordinator() {
@@ -154,7 +154,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
           ),
       notice.devices.length === 1
         ? m(
-            msg`${{ device: firstDevice }} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke it in Settings → Sharing & access.`,
+            msg`${{ device: firstDevice }} connected through ${{ product: "C9N Connect" }}. If this was not you, revoke it in Settings → Sharing & access.`,
           )
         : m(
             msg`${plural(
@@ -163,7 +163,7 @@ const newDeviceNotices = createApprovalPromptQueue<NewDeviceNotice>((_notice, an
                 one: part`${{ count: notice.devices.length }} device`,
                 other: part`${{ count: notice.devices.length }} devices`,
               },
-            )} connected through ${{ product: "T3 Connect" }}. If this was not you, revoke them in Settings → Sharing & access.`,
+            )} connected through ${{ product: "C9N Connect" }}. If this was not you, revoke them in Settings → Sharing & access.`,
           ),
       [
         {

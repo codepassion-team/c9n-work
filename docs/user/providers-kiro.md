@@ -30,4 +30,4 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in C9N Work with your
 
 ## Limitations
 
-- **Not supported**: T3 Code text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.
+- **Not supported**: C9N Work text generation (titles, commit messages, PR descriptions, branch names). Pick another provider for those in **Settings → Threads → Text generation model**.

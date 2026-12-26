@@ -55,7 +55,7 @@ export const ACCESS_SETTINGS: ReadonlyArray<{
   {
     id: "approval",
     label: msg("Require approval"),
-    description: msg("New T3 Connect devices wait"),
+    description: msg("New C9N Connect devices wait"),
   },
   {
     id: "tunnel",
@@ -150,7 +150,7 @@ export function tunnelUse(
   const routes = connectionRoutes(entry);
   const activeId = connectionRouteId(prepared.target);
   const active = routes.find(({ target }) => connectionRouteId(target) === activeId);
-  // Addresses learned from T3 Connect sign in through it, so they stop working too.
+  // Addresses learned from C9N Connect sign in through it, so they stop working too.
   return {
     throughTunnel: false,
     needsTunnel: signsInThroughConnect(active) && routes.every(signsInThroughConnect),
@@ -176,7 +176,7 @@ export function createAccessSettingsAtom(input: {
       }
     >;
   }>;
-  /** False in a build without T3 Connect. */
+  /** False in a build without C9N Connect. */
   readonly cloudConfigured: () => boolean;
 }): Atom.Atom<ReadonlyArray<AccessSettingsEnvironment>> {
   return Atom.make((get) => {
@@ -503,7 +503,7 @@ export function createAccessSettingWriter(app: {
     }
     const { link, relayProviderKind } = current;
     if (link === null) {
-      return { refused: msg("Wait until the current T3 Connect settings can be read.") };
+      return { refused: msg("Wait until the current C9N Connect settings can be read.") };
     }
     const hasScope = (scope: NonNullable<AccessEnvironment["scopes"]>[number]) =>
       read(environmentId)?.environment.scopes?.includes(scope) === true;

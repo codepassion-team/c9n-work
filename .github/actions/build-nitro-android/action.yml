@@ -36,7 +36,7 @@ inputs:
     required: false
     default: ""
   google-services-json:
-    description: Firebase config for com.t3tools.nitrotrial. Empty builds without push.
+    description: Firebase config for co.codepassion.nitrotrial. Empty builds without push.
     required: false
     default: ""
 

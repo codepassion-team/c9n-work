@@ -78,14 +78,14 @@ export class McpSignIn extends Context.Service<
     ) => Effect.Effect<McpGatewayServers, ServerSettingsError>;
     /** Each server's icon, without the status checks `gatewayServers` makes. */
     readonly serverIcons: Effect.Effect<McpServerIconsResult, ServerSettingsError>;
-    /** T3's own sign-in to one of the environment's servers or a project's own, outside any thread. */
+    /** C9N Work's own sign-in to one of the environment's servers or a project's own, outside any thread. */
     readonly gatewaySignInStart: (
       input: McpGatewayServerInput,
     ) => Effect.Effect<McpGatewaySignInStartResult, ProviderMcpSignInError>;
     readonly gatewaySignInComplete: (
       input: McpGatewaySignInCompleteInput,
     ) => Effect.Effect<ProviderMcpSignInCompleteResult, ProviderMcpSignInError>;
-    /** Forgets T3's sign-in; agents routed to the server are asked to sign in again. */
+    /** Forgets C9N Work's sign-in; agents routed to the server are asked to sign in again. */
     readonly gatewaySignOut: (
       input: McpGatewaySignOutInput,
     ) => Effect.Effect<void, ProviderMcpSignInError>;
@@ -123,7 +123,7 @@ const make = Effect.gen(function* () {
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const spawner = yield* Effect.serviceOption(ChildProcessSpawner.ChildProcessSpawner);
   /**
-   * Servers with `${NAME}` references expanded as agents' sessions expand them, so T3 signs in to
+   * Servers with `${NAME}` references expanded as agents' sessions expand them, so C9N Work signs in to
    * the address agents reach. One whose variable isn't set keeps its references.
    */
   const expanded = Effect.fn("McpSignIn.expanded")(function* (
@@ -184,7 +184,7 @@ const make = Effect.gen(function* () {
     `${input.threadId}\u0000${input.providerThreadId}\u0000${input.server}`;
 
   /**
-   * The server, when T3 signs it in itself for the gateway rather than the agent: no
+   * The server, when C9N Work signs it in itself for the gateway rather than the agent: no
    * policy turns it off, and the card's provider thread on the provider instance the gateway routed for.
    */
   const gatewayTarget = Effect.fn("McpSignIn.gatewayTarget")(function* (
@@ -274,7 +274,7 @@ const make = Effect.gen(function* () {
         throughRunOrdinal: 0,
         keepIf: unfinished,
         reason: "manual_shutdown",
-        detail: `Signed in to ${input.server}; reopening through T3's MCP gateway.`,
+        detail: `Signed in to ${input.server}; reopening through C9N Work's MCP gateway.`,
       });
       if (!released) {
         yield* Effect.logInfo("mcp-sign-in.reopen-deferred", {
@@ -311,7 +311,7 @@ const make = Effect.gen(function* () {
     );
     if (runtime === undefined) return yield* stopped(input.server);
     if (runtime.mcpSignIn === undefined) {
-      return yield* fail(input.server, "This agent can't sign MCP servers in from T3 Code.");
+      return yield* fail(input.server, "This agent can't sign MCP servers in from C9N Work.");
     }
     return { providerThread, mcpSignIn: runtime.mcpSignIn };
   });
@@ -338,11 +338,11 @@ const make = Effect.gen(function* () {
           owners.set(key, { owner: "t3" });
           return { authorizationUrl: started.success.authorizationUrl, signedInAt: null };
         }
-        // T3 refused where the server sends its sign-in: nothing else may sign it in either.
+        // C9N Work refused where the server sends its sign-in: nothing else may sign it in either.
         if (started.failure.untrusted === true) {
           return yield* fail(input.server, started.failure.detail);
         }
-        // T3 can't sign this one in; the agent's own sign-in still can, and then the server
+        // C9N Work can't sign this one in; the agent's own sign-in still can, and then the server
         // stays the agent's rather than the gateway's.
         const native = yield* resolve(input).pipe(Effect.option);
         if (Option.isNone(native)) return yield* fail(input.server, started.failure.detail);
@@ -366,7 +366,7 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * After T3 signs a server in: a server already routed takes the new grant on its next request,
+   * After C9N Work signs a server in: a server already routed takes the new grant on its next request,
    * but a provider that failed it at startup has to connect it again, in the same session. One the
    * agent still holds natively needs its session reopened through the gateway.
    */
@@ -564,7 +564,7 @@ const make = Effect.gen(function* () {
       (server) =>
         Effect.gen(function* () {
           const unavailable = unavailableReason(enabled, switchedOn, server);
-          // A grant T3 holds is a sign-in, through any outage, and it must stay possible to sign
+          // A grant C9N Work holds is a sign-in, through any outage, and it must stay possible to sign
           // out of. Only without one is the server asked: a status check may refresh a held
           // grant, and a timeout cutting that short could lose a rotated token.
           const holds =
@@ -609,7 +609,7 @@ const make = Effect.gen(function* () {
     return { enabled, servers: listed, ...(projectId === undefined ? {} : { projectId }) };
   });
 
-  /** A server T3 may sign in to for the gateway right now. */
+  /** A server C9N Work may sign in to for the gateway right now. */
   const gatewayServer = Effect.fn("McpSignIn.gatewayServer")(function* (
     input: McpGatewayServerInput,
   ) {
@@ -620,7 +620,7 @@ const make = Effect.gen(function* () {
     const unavailable = unavailableReason(enabled, switchedOn, server);
     if (gatewayDenial !== undefined) return yield* fail(name, gatewayDenial);
     if (unavailable !== undefined || Option.isNone(oauth)) {
-      return yield* fail(name, `T3 Code can't sign ${name} in for the gateway.`);
+      return yield* fail(name, `C9N Work can't sign ${name} in for the gateway.`);
     }
     return { server, oauth: oauth.value };
   });
@@ -812,7 +812,7 @@ const make = Effect.gen(function* () {
           Effect.mapError((error) =>
             fail(
               input.name,
-              `Saved, but T3 Code couldn't sign out of the old address: ${error.detail}`,
+              `Saved, but C9N Work couldn't sign out of the old address: ${error.detail}`,
             ),
           ),
         );

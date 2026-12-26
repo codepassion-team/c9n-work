@@ -51,6 +51,9 @@ interface Harness {
   readonly statuses?: ReadonlyArray<number>;
   /** The first send waits for this before the endpoint answers it. */
   readonly holdFirstSend?: Effect.Effect<void>;
+  /** The ingest host; blank is how C9N Work ships. */
+  readonly host?: string;
+  readonly base?: typeof AnalyticsService.layer;
 }
 
 /** Runs `program` against the service and returns every batch it posted. */
@@ -58,7 +61,15 @@ const sentBy = <E>(
   program: (
     analytics: AnalyticsService.AnalyticsService["Service"],
   ) => Effect.Effect<void, E, never>,
-  { env = {}, policy, settings = {}, statuses = [204], holdFirstSend }: Harness = {},
+  {
+    env = {},
+    policy,
+    settings = {},
+    statuses = [204],
+    holdFirstSend,
+    host = "http://localhost",
+    base = AnalyticsService.layer,
+  }: Harness = {},
 ) =>
   Effect.gen(function* () {
     const requests: Array<HttpClientRequest.HttpClientRequest> = [];
@@ -73,13 +84,13 @@ const sentBy = <E>(
     );
     yield* Effect.flatMap(AnalyticsService.AnalyticsService, program).pipe(
       Effect.provide(
-        AnalyticsService.layer.pipe(
+        base.pipe(
           Layer.provide(
             Layer.mergeAll(
               ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),
               ConfigProvider.layer(
                 ConfigProvider.fromUnknown({
-                  T3CODE_TELEMETRY_HOST: "http://localhost",
+                  T3CODE_TELEMETRY_HOST: host,
                   // A name its user chose; only the family may leave the machine.
                   WSL_DISTRO_NAME: "Acme-Client-Secret-Ubuntu",
                 }),
@@ -451,6 +462,48 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
     }),
   );
 
+  it.effect("is locked off, whatever was chosen, until the user names an ingest host", () =>
+    Effect.gen(function* () {
+      const batches = yield* sentBy(
+        (analytics) =>
+          Effect.gen(function* () {
+            const locked = {
+              effectiveTier: "off",
+              lockedBy: "environment",
+              lockDetail: "C9N Work",
+            } as const;
+            assert.deepInclude(yield* analytics.status, locked);
+            const refused = yield* Effect.flip(analytics.setTier({ tier: "full" }));
+            assert.equal(refused._tag, "TelemetryLockedError");
+            assert.isFalse(yield* analytics.record("feature.used", { feature: "terminal.open" }));
+            yield* analytics.flush;
+          }),
+        {
+          host: " ",
+          env: { T3CODE_TELEMETRY_ENABLED: "true" },
+          settings: { telemetryTier: "full" },
+        },
+      );
+      assert.deepEqual(batches, []);
+    }),
+  );
+
+  it.effect("the shipped layer sends nothing, even to an ingest host the user names", () =>
+    Effect.gen(function* () {
+      const batchesFrom = (base: typeof AnalyticsService.layer) =>
+        sentBy(
+          (analytics) =>
+            Effect.gen(function* () {
+              assert.isTrue(yield* analytics.record("feature.used", { feature: "terminal.open" }));
+              yield* analytics.flush;
+            }),
+          { env: { T3CODE_TELEMETRY_ENABLED: "true" }, base },
+        );
+      assert.lengthOf(yield* batchesFrom(AnalyticsService.layer), 1);
+      assert.deepEqual(yield* batchesFrom(AnalyticsService.layerOffline), []);
+    }),
+  );
+
   it.effect("sends nothing when a managed policy or CI turns it off", () =>
     Effect.gen(function* () {
       const record = (analytics: AnalyticsService.AnalyticsService["Service"]) =>
@@ -493,6 +546,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           Layer.provide(
             Layer.mergeAll(
               ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),
+              ConfigProvider.layer(
+                ConfigProvider.fromUnknown({ T3CODE_TELEMETRY_HOST: "http://localhost" }),
+              ),
               Layer.succeed(HostProcess.Environment, {}),
               Layer.succeed(
                 HttpClient.HttpClient,

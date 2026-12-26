@@ -69,7 +69,7 @@ const makeClerk = Effect.fnUntraced(function* () {
             teamId: "team-id",
             keyId: "key-id",
             privateKey: Redacted.make("private-key"),
-            bundleId: "com.t3tools.t3code.dev",
+            bundleId: "co.codepassion.c9nwork.dev",
           },
           apnsDeliveryJobSigningSecret: Redacted.make("unused"),
           managedEndpointConnectorTokenKey: Redacted.make("unused"),

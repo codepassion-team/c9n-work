@@ -645,7 +645,7 @@ export interface MoreInfoLinkParts {
   readonly moreInfoUrl: string | null;
 }
 
-/** Splits a trailing `More info: https://...` T3 docs link from a server error string. */
+/** Splits a trailing `More info: https://...` C9N Work docs link from a server error string. */
 export function splitMoreInfoLink(message: string): MoreInfoLinkParts {
   const match = MORE_INFO_TRAILER_RE.exec(message);
   if (match === null) return { text: message, moreInfoUrl: null };

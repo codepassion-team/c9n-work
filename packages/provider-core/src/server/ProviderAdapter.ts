@@ -937,10 +937,10 @@ export interface ProviderAdapterSessionRuntime {
   /**
    * Whether a network change may now end an idle session before its timeout, or unload the idle
    * thread of a shared one. Set it only if that closes the connection to the model, the agent can
-   * resume the conversation, and T3 sees the background work and dev servers it started.
+   * resume the conversation, and C9N Work sees the background work and dev servers it started.
    */
   readonly releaseOnNetworkChange?: Effect.Effect<boolean>;
-  /** Whether something outside T3 deleted or replaced the program this process runs. */
+  /** Whether something outside C9N Work deleted or replaced the program this process runs. */
   readonly programReplaced?: Effect.Effect<boolean>;
   /**
    * Called before Force stop closes the session. Set it when the process can outlive its session,

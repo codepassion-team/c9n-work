@@ -323,7 +323,7 @@ class CursorSandboxUnavailableError extends Schema.TaggedError<CursorSandboxUnav
   override get message(): string {
     return this.platform === "win32"
       ? "Grok Build has no command sandbox on Windows, and this thread's access mode needs one. Switch the thread to Supervised, Auto, or Full access."
-      : 'Grok Build could not start its command sandbox on this host. On Ubuntu 23.10 and later, AppArmor blocks it until you add a profile: follow "Sandbox blocked on Ubuntu" in https://github.com/pingdotgg/t3code/blob/main/docs/user/providers-grok.md, then restart T3 Code. Full access runs without the sandbox.';
+      : 'Grok Build could not start its command sandbox on this host. On Ubuntu 23.10 and later, AppArmor blocks it until you add a profile: follow "Sandbox blocked on Ubuntu" in https://github.com/codepassion-team/c9n-work/blob/main/docs/user/providers-grok.md, then restart C9N Work. Full access runs without the sandbox.';
   }
 }
 
@@ -1007,7 +1007,7 @@ interface ActiveCursorTurn {
   stepAnswered: boolean;
   /** Steps completed since the agent finished its answer, that answer included. */
   answerPasses: number;
-  /** T3 is cancelling the run because it kept repeating a finished answer. */
+  /** C9N Work is cancelling the run because it kept repeating a finished answer. */
   repeatStopped: boolean;
   readonly session: CursorAgentSdk.CursorAgentSdkSession;
   /** What Cursor billed for this run, summed over its turn-ended updates. */

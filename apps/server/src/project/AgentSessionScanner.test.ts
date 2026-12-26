@@ -657,7 +657,7 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
       }),
     );
 
-    it.effect("excludes home, tmp, and T3 data dir until home is added as a project", () =>
+    it.effect("excludes home, tmp, and C9N Work data dir until home is added as a project", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
@@ -779,7 +779,7 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
         );
 
         // Not offered: the config is unreadable, so the repository could be bare; and
-        // the main checkout is reached through a symlink into T3's own state.
+        // the main checkout is reached through a symlink into C9N Work's own state.
         const configBaseDir = yield* fileSystem.realPath(
           yield* makeTempDir("t3code-scanner-base-"),
         );

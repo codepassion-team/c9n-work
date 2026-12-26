@@ -154,7 +154,7 @@ function readEntries<T>(
   return entries;
 }
 
-/** T3 tools whose call writes to, launches or stops one other thread. */
+/** C9N Work tools whose call writes to, launches or stops one other thread. */
 export const THREAD_ACTION_TOOLS: ReadonlySet<string> = new Set([
   "t3_thread_send",
   "t3_thread_send_attachments",

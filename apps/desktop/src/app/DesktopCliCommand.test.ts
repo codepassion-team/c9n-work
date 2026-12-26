@@ -292,7 +292,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       const home = yield* fs.makeTempDirectoryScoped();
       const launcherDir = DesktopCliShim.launcherPath(
         environmentFor(path, { home, baseDir: `${home}/.t3`, platform: "win32" }),
-      ).replace(/[\\/]t3\.cmd$/, "");
+      ).replace(/[\\/]c9n-work\.cmd$/, "");
       const native = { path: "C:\\Tools", fail: false };
       const store: DesktopCliCommand.WindowsUserPathStoreService = {
         read: async () => {
@@ -337,7 +337,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
     }),
   );
   it.effect.skipIf(!hasPosixShell)(
-    "in WSL-only mode installs t3 in the distro, where it follows the backend's runtime",
+    "in WSL-only mode installs c9n-work in the distro, where it follows the backend's runtime",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -392,7 +392,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         for (const id of ["sha256-old", "sha256-new"]) {
           yield* fs.makeDirectory(path.join(runtimes, id), { recursive: true });
           yield* fs.writeFileString(
-            path.join(runtimes, id, "t3"),
+            path.join(runtimes, id, "c9n-work"),
             `#!/bin/sh\necho "$0 $* via $T3CODE_CLI_PATH"\n`,
             { mode: 0o755 },
           );
@@ -402,17 +402,17 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         yield* fs.remove(path.join(runtimes, "sha256-old"), { recursive: true });
         // Pruning spares a runtime only while a process names its real folder.
         expect(runT3().stdout).toBe(
-          `${path.join(yield* fs.realPath(runtimes), "sha256-new", "t3")} --version via ${installed}\n`,
+          `${path.join(yield* fs.realPath(runtimes), "sha256-new", "c9n-work")} --version via ${installed}\n`,
         );
 
-        const theirs = path.join(linuxHome, "bin", "t3");
+        const theirs = path.join(linuxHome, "bin", "c9n-work");
         yield* fs.makeDirectory(path.dirname(theirs), { recursive: true });
-        yield* fs.writeFileString(theirs, "npm's t3\n");
+        yield* fs.writeFileString(theirs, "npm's c9n-work\n");
         expect(yield* command.uninstall).toMatchObject({ installedPath: null, onPath: false });
         expect(yield* fs.exists(installed)).toBe(false);
-        expect(yield* fs.readFileString(theirs)).toBe("npm's t3\n");
+        expect(yield* fs.readFileString(theirs)).toBe("npm's c9n-work\n");
         // The launcher the Windows command uses is never written in WSL-only mode.
-        expect(yield* fs.exists(path.join(home, ".t3", "bin", "t3.cmd"))).toBe(false);
+        expect(yield* fs.exists(path.join(home, ".t3", "bin", "c9n-work.cmd"))).toBe(false);
       }),
   );
   it.effect.skipIf(!hasPosixShell)(
@@ -422,7 +422,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const home = yield* fs.makeTempDirectoryScoped();
-        const launcher = path.join(home, ".t3", "bin", "t3.cmd");
+        const launcher = path.join(home, ".t3", "bin", "c9n-work.cmd");
         yield* fs.makeDirectory(path.dirname(launcher), { recursive: true });
         yield* fs.writeFileString(launcher, "");
         // A distro that fails to start prints nothing.

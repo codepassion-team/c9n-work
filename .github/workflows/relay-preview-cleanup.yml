@@ -9,8 +9,6 @@ name: Clean up relay preview
 # come from the default branch. No PR code runs here, which is why it needs no
 # reviewer approval and why a PR cannot edit its own teardown to reach secrets.
 on:
-  pull_request_target:
-    types: [unlabeled, closed]
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
@@ -28,15 +26,17 @@ jobs:
   unblock_pr:
     name: Cancel waiting preview deploy
     if: >-
+      github.repository == 'pingdotgg/t3code' && (
       github.ref == 'refs/heads/main' &&
       github.event_name == 'pull_request_target' &&
       (
         (github.event.action == 'unlabeled' && github.event.label.name == 'relay:preview') ||
         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'relay:preview'))
       )
+      )
     permissions:
       actions: write
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Cancel waiting Deploy relay preview runs for PR
@@ -83,7 +83,7 @@ jobs:
       id-token: write
       contents: read
       pull-requests: write
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
       name: relay-preview-cleanup
@@ -151,12 +151,12 @@ jobs:
 
   list_closed_previews:
     name: List closed relay previews
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request_target'
+    if: github.repository == 'pingdotgg/t3code' && (github.ref == 'refs/heads/main' && github.event_name != 'pull_request_target')
     permissions:
       actions: write
       issues: read
       pull-requests: read
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       numbers: ${{ steps.list.outputs.numbers }}
@@ -212,7 +212,7 @@ jobs:
     name: Retry teardown for PR ${{ matrix.number }}
     needs: list_closed_previews
     if: github.ref == 'refs/heads/main' && needs.list_closed_previews.outputs.numbers != '[]'
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false

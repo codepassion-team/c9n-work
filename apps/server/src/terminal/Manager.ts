@@ -2095,7 +2095,7 @@ function createTerminalSpawnEnv(
     }
   }
   spawnEnv[PortScanner.AGENT_THREAD_ENV] = threadId;
-  // A BROWSER the user or provider set, even an empty one, wins over T3's browser,
+  // A BROWSER the user or provider set, even an empty one, wins over C9N Work's browser,
   // and so does a provider instance that removes BROWSER.
   if (
     browserCommand !== undefined &&

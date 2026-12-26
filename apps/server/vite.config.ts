@@ -115,7 +115,7 @@ export default mergeConfig(
           },
         },
         {
-          // T3 always launches the user's Copilot CLI. The SDK's in-process runtime is unused, and
+          // C9N Work always launches the user's Copilot CLI. The SDK's in-process runtime is unused, and
           // it imports koffi, which a single executable cannot load.
           name: "t3code:copilot-in-process-runtime",
           load: {

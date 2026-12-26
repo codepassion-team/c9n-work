@@ -1042,7 +1042,7 @@ jobs:
           function Get-Signer($path) {
             try { [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($path).Subject } catch { 'none' }
           }
-          $publisher = Get-Signer (Get-ChildItem -LiteralPath $app -Filter 'T3 Code*.exe').FullName
+          $publisher = Get-Signer (Get-ChildItem -LiteralPath $app -Filter 'C9N Work*.exe').FullName
           $bad = @($files | ForEach-Object {
             $signature = Get-AuthenticodeSignature -LiteralPath $_.FullName
             $signer = Get-Signer $_.FullName

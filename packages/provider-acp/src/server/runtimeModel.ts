@@ -1160,7 +1160,7 @@ export function extractMcpToolCallIdentity(
 }
 
 // The first `acp-mcp-call <T3 tool>` in a command. Heredoc bodies and comment lines are text the shell
-// does not run, and other names (`grep "acp-mcp-call" notes.txt`) are mentions, not T3 calls.
+// does not run, and other names (`grep "acp-mcp-call" notes.txt`) are mentions, not C9N Work calls.
 function acpMcpFallbackCall(command: string): AcpMcpToolCallIdentity | undefined {
   let heredocEnd: string | undefined;
   let lineStart = 0;

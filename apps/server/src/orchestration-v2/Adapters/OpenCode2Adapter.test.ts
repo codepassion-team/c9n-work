@@ -138,7 +138,7 @@ const automationRules = [
   rule("automation_resume", "*", "deny"),
   rule("automation_delete", "*", "deny"),
 ];
-// Only a server T3 started lacks the desktop window OpenCode's browser tools need.
+// Only a server C9N Work started lacks the desktop window OpenCode's browser tools need.
 const browserRule = rule("browser", "*", "deny");
 const mcpRules = [...externalMcpRules, browserRule, ...automationRules];
 const externalT3Rules = [rule("*", "*", "allow"), ...externalMcpRules];
@@ -1983,54 +1983,56 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("moves session on worktree change and forgets thread when deleted outside T3", () =>
-    Effect.gen(function* () {
-      const target = "/work/opencode2-feature";
-      const h = yield* openHarness(
-        withInstructions([
-          ...opening,
-          ...dirModels(target),
-          ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
-          ...openRequests(),
-          ...activeSeq(),
-          ...req("session.move", { sessionID: SESSION, directory: target }),
-          ...launchedAndRunning,
-          ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
-          execOk(),
-          ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
-          ...req(
-            "session.prompt",
-            { sessionID: SESSION, text: "<any>" },
-            {
-              status: 404,
-              body: {
-                _tag: "SessionNotFoundError",
-                sessionID: SESSION,
-                message: `Session not found: ${SESSION}`,
+  it.effect(
+    "moves session on worktree change and forgets thread when deleted outside C9N Work",
+    () =>
+      Effect.gen(function* () {
+        const target = "/work/opencode2-feature";
+        const h = yield* openHarness(
+          withInstructions([
+            ...opening,
+            ...dirModels(target),
+            ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
+            ...openRequests(),
+            ...activeSeq(),
+            ...req("session.move", { sessionID: SESSION, directory: target }),
+            ...launchedAndRunning,
+            ev("form.created", { form: { ...colorForm, sessionID: CHILD } }),
+            execOk(),
+            ...req("session.update", { sessionID: CHILD, permissions: "<any>" }),
+            ...req(
+              "session.prompt",
+              { sessionID: SESSION, text: "<any>" },
+              {
+                status: 404,
+                body: {
+                  _tag: "SessionNotFoundError",
+                  sessionID: SESSION,
+                  message: `Session not found: ${SESSION}`,
+                },
               },
-            },
-          ),
-        ]),
-      );
-      const thread = yield* h.ensureThread({
-        existingProviderThread: baseProviderThread(yield* DateTime.now),
-        runtimePolicy: policy("full-access", target),
-      });
-      assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
-      assert.equal(h.subagents()[0]?.status, "running");
-      yield* thread.startTurn("hi").pipe(Effect.ignore);
-      assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
-        threadDisposition: "broken",
-      });
-      assert.equal(h.subagents()[0]?.status, "failed");
-      assert.deepEqual(
-        h.requests().map((request) => request.status),
-        ["cancelled"],
-      );
-      const again = yield* thread.startTurn("hi").pipe(Effect.flip);
-      assert.equal(again._tag, "ProviderAdapterProtocolError");
-      assert.include(again.message, "not registered");
-    }),
+            ),
+          ]),
+        );
+        const thread = yield* h.ensureThread({
+          existingProviderThread: baseProviderThread(yield* DateTime.now),
+          runtimePolicy: policy("full-access", target),
+        });
+        assert.equal((yield* thread.turn("hi")).terminal.status, "completed");
+        assert.equal(h.subagents()[0]?.status, "running");
+        yield* thread.startTurn("hi").pipe(Effect.ignore);
+        assert.deepInclude(yield* h.awaitEventOf("turn.terminal", (e) => e.status === "failed"), {
+          threadDisposition: "broken",
+        });
+        assert.equal(h.subagents()[0]?.status, "failed");
+        assert.deepEqual(
+          h.requests().map((request) => request.status),
+          ["cancelled"],
+        );
+        const again = yield* thread.startTurn("hi").pipe(Effect.flip);
+        assert.equal(again._tag, "ProviderAdapterProtocolError");
+        assert.include(again.message, "not registered");
+      }),
   );
 
   it.effect.each([
@@ -2070,7 +2072,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request T3 Code couldn't answer.",
+        "OpenCode is waiting on a request C9N Work couldn't answer.",
       );
       assert.equal(response._tag, s.outcome);
     }),
@@ -3802,7 +3804,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
   );
 
   it.effect(
-    "re-registers T3 MCP each turn, drops instructions on failure, and names servers within limits",
+    "re-registers C9N Work MCP each turn, drops instructions on failure, and names servers within limits",
     () =>
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
@@ -3865,7 +3867,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       }),
   );
 
-  it.effect("reconnects T3 MCP that OpenCode left failed before prompting", () =>
+  it.effect("reconnects C9N Work MCP that OpenCode left failed before prompting", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
@@ -3902,7 +3904,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("registers T3 MCP where the agent moved its session", () =>
+  it.effect("registers C9N Work MCP where the agent moved its session", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
@@ -3936,7 +3938,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
     }),
   );
 
-  it.effect("registers T3 MCP where the session moved while the event stream was down", () =>
+  it.effect("registers C9N Work MCP where the session moved while the event stream was down", () =>
     Effect.gen(function* () {
       const mcp = yield* McpProviderSessions.McpProviderSessions;
       yield* Effect.addFinalizer(() => mcp.clear(threadId));
@@ -4046,7 +4048,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...addMcp("docs"),
           ...addMcp("docs_wiki"),
           ...listMcp(uMcp("docs"), "disabled"),
-          // Still up from before T3 restarted. Connecting it would restart it.
+          // Still up from before C9N Work restarted. Connecting it would restart it.
           ...listMcp(uMcp("docs_wiki"), "connected"),
           ...req("mcp.connect", { server: uMcp("docs"), "location[directory]": WORK }),
           ...req("session.instructions.entry.put", {

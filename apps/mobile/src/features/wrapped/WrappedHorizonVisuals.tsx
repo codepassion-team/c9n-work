@@ -2,15 +2,16 @@ import { T3_WORDMARK_PATH, WRAPPED_START as START } from "@t3tools/client-runtim
 import { View } from "react-native";
 import Svg, { Defs, G, LinearGradient, Mask, Path, Rect, Stop } from "react-native-svg";
 
-/** The T3 on its own reflection. */
+/** The C9N Work on its own reflection. */
 export function T3Reflection({ width }: { readonly width: number }) {
-  const mark = Math.min(300, Math.round(width * 0.74));
-  const height = Math.round((mark * 56.96) / 94.3941);
+  // Square, and as tall on the page as upstream's wide mark.
+  const mark = Math.round(Math.min(300, width * 0.74) * 0.6034);
+  const height = mark;
   const depth = Math.round(height * 0.86);
   return (
     <View>
       <View style={{ paddingHorizontal: 24 }}>
-        <Svg width={mark} height={height} viewBox="15.5309 37 94.3941 56.96">
+        <Svg width={mark} height={height} viewBox="80 80 480.27 480">
           <Path d={T3_WORDMARK_PATH} fill={START.accent} />
         </Svg>
       </View>
@@ -24,21 +25,21 @@ export function T3Reflection({ width }: { readonly width: number }) {
           overflow: "hidden",
         }}
       >
-        <Svg width={mark} height={height} viewBox="15.5309 37 94.3941 56.96">
+        <Svg width={mark} height={height} viewBox="80 80 480.27 480">
           <Defs>
             <LinearGradient id="depth" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor="#fff" stopOpacity="0.42" />
               <Stop offset="0.72" stopColor="#fff" stopOpacity="0" />
             </LinearGradient>
             <Mask id="fade">
-              <Rect x="0" y="37" width="130" height="57" fill="url(#depth)" />
+              <Rect x="80" y="80" width="480.27" height="480" fill="url(#depth)" />
             </Mask>
           </Defs>
           <G mask="url(#fade)">
             <Path
               d={T3_WORDMARK_PATH}
               fill={START.accent}
-              transform="translate(0, 130.96) scale(1, -1)"
+              transform="translate(0, 640) scale(1, -1)"
             />
           </G>
         </Svg>

@@ -14,12 +14,11 @@ export interface Mark {
   }>;
 }
 
-/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */
 export const T3_MARK: Mark = {
-  x: 15.5309,
-  y: 37,
-  w: 94.3941,
-  h: 56,
+  x: 80,
+  y: 80,
+  w: 480.27,
+  h: 480,
   paths: [{ d: T3_WORDMARK_PATH }],
 };
 
@@ -240,7 +239,7 @@ export function ensureWrappedFonts(): Promise<void> {
 const EXPORT_SCALE = 2;
 
 export function exportFilename(year: number): string {
-  return `t3-code-wrapped-${year}.png`;
+  return `c9n-work-wrapped-${year}.png`;
 }
 
 /* Rasterises a scene at 2x. The scene is built after the fonts load, so its text fits match the screen. */

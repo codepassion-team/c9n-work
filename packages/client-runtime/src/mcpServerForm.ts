@@ -199,7 +199,7 @@ export function draftProblemCopy(problem: McpServerDraftProblem): string {
   switch (problem.field) {
     case "name":
       return problem.reason === "taken"
-        ? msg("T3 Code already has a server with this name.")
+        ? msg("C9N Work already has a server with this name.")
         : msg("Use lowercase letters, digits, - and _, starting with a letter.");
     case "command":
       return msg("Enter the command that starts the server.");
@@ -376,7 +376,7 @@ export function draftConfig(
 }
 
 /**
- * Saves a draft that `draftProblem` accepts. T3's sign-in belongs to the server's address: a new one
+ * Saves a draft that `draftProblem` accepts. C9N Work's sign-in belongs to the server's address: a new one
  * would strand the old grant, out of reach of Sign out and Remove, and moving back would revive it.
  * So it goes first. The result is null, with nothing saved, when the server is removed meanwhile:
  * saving would add it back.

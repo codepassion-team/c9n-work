@@ -128,7 +128,7 @@ describe("C9N Work device instructions", () => {
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 
-  it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {
+  it("strips echoed C9N Work prompt-instruction envelopes without mangling normal prose", () => {
     const wrappedAcp = t3AcpPromptWithInstructions({
       prompt: "PR #123 checks failed.\nPlease fix them.",
       state: {

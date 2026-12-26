@@ -251,7 +251,7 @@ export function startThreadNotifications(
     pending.clear();
     clearBadge();
   };
-  // macOS can focus T3 before Notification Center finishes delivery. Withdrawing then
+  // macOS can focus C9N Work before Notification Center finishes delivery. Withdrawing then
   // leaves an empty banner with no click target. Let the user open or dismiss it.
   const clearOnFocus = macDesktop ? clearBadge : clearPending;
 

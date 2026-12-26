@@ -48,7 +48,7 @@ export interface RevokeStep {
   readonly failed: boolean;
   /**
    * Turns on approval for new devices, which the dialog offers to do first: without it a revoked
-   * T3 Connect device signs straight back in. Resolves false when the setting wasn't saved.
+   * C9N Connect device signs straight back in. Resolves false when the setting wasn't saved.
    */
   readonly requireApproval?: () => Promise<boolean>;
   /** The next step, or null once nothing is left to do. */
@@ -64,7 +64,7 @@ const revokeChecks = {
 };
 
 /**
- * Offers to require approval before a T3 Connect device is revoked, on the one environment it
+ * Offers to require approval before a C9N Connect device is revoked, on the one environment it
  * concerns. Older servers have no such setting.
  */
 export function offerApproval(

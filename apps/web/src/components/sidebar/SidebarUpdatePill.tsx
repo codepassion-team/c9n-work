@@ -27,13 +27,13 @@ import {
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateIdleTooltip,
   getDesktopUpdateInstallConfirmationMessage,
+  getDesktopUpdateReleaseHistoryUrl,
   installDesktopUpdate,
   isDesktopUpdateButtonDisabled,
   manualUpdateGuidance,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
 } from "../desktopUpdate.logic";
-import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
 import { providerUpdateCheckFailedAtom, useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -160,19 +160,12 @@ const toastUpdateError: ReportLocalUpdateError = (title, description) => {
 export async function downloadLocalUpdate(
   bridge: DesktopBridge,
   {
-    notifyDownloaded,
     reportError = toastUpdateError,
   }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },
 ): Promise<string | null> {
   try {
-    const result = await bridge.downloadUpdate();
-    if (result.completed && notifyDownloaded) {
-      showDesktopUpdateDownloadedToast(bridge, result.state, await getMessages());
-    }
-    const actionError = getDesktopUpdateActionError(result);
-    if (actionError)
-      reportError((await getMessages())(msg("Could not download update")), actionError);
-    return result.completed ? getDesktopUpdateDownloadedVersion(result.state) : null;
+    await bridge.openExternal(`${getDesktopUpdateReleaseHistoryUrl()}/latest`);
+    return null;
   } catch (error) {
     const m = await getMessages();
     reportError(
@@ -515,7 +508,7 @@ function SidebarUpdateControl() {
       rows={everything.rows}
       notes={
         manualVersion
-          ? [gt`Update T3 Code to ${{ version: manualVersion }} manually on this machine.`]
+          ? [gt`Update C9N Work to ${{ version: manualVersion }} manually on this machine.`]
           : []
       }
       releaseNotes={

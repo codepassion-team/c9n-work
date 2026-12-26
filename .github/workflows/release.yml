@@ -57,7 +57,7 @@ jobs:
   preflight:
     name: Preflight
     if: github.repository == 'pingdotgg/t3code' && (github.event_name != 'schedule' || vars.PAUSE_NIGHTLY != 'true')
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       release_channel: ${{ steps.release.outputs.release_channel }}
@@ -155,7 +155,7 @@ jobs:
     name: Release quality checks
     needs: [preflight]
     if: ${{ !failure() && !cancelled() && needs.preflight.outputs.tag != '' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -184,7 +184,7 @@ jobs:
     name: Release tests
     needs: [preflight]
     if: ${{ !failure() && !cancelled() && needs.preflight.outputs.tag != '' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -220,7 +220,7 @@ jobs:
     name: Release web tests ${{ matrix.shard }}
     needs: [preflight]
     if: ${{ !failure() && !cancelled() && needs.preflight.outputs.tag != '' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -279,7 +279,7 @@ jobs:
     name: Release server tests ${{ matrix.shard }}
     needs: [preflight]
     if: ${{ !failure() && !cancelled() && needs.preflight.outputs.tag != '' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -347,10 +347,10 @@ jobs:
           fi
 
   relay_public_config:
-    name: Resolve T3 Connect public config
+    name: Resolve C9N Connect public config
     needs: [preflight]
     if: needs.preflight.outputs.tag != ''
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     # Previews build any branch, but production admits only main and v* tags.
     # The empty name runs previews with no environment, so their Clerk and relay
@@ -426,7 +426,7 @@ jobs:
     name: Read relay tracing config
     needs: [preflight]
     if: needs.preflight.outputs.tag != ''
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: *relay_environment
     steps:
@@ -507,7 +507,7 @@ jobs:
     name: Build JS bundle
     needs: [preflight, relay_public_config]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.relay_public_config.result == 'success' }}
-    runs-on: blacksmith-32vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
       npm_launcher_artifact_id: ${{ steps.npm_launcher.outputs.artifact-id }}
@@ -697,7 +697,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: macOS arm64
-      runner: blacksmith-12vcpu-macos-26
+      runner: macos-latest
       platform: mac
       target: dmg
       arch: arm64
@@ -722,7 +722,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: macOS x64
-      runner: blacksmith-12vcpu-macos-26
+      runner: macos-latest
       platform: mac
       target: dmg
       arch: x64
@@ -749,7 +749,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: Linux x64
-      runner: blacksmith-32vcpu-ubuntu-2404
+      runner: ubuntu-24.04
       platform: linux
       target: AppImage
       arch: x64
@@ -776,7 +776,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: Linux arm64
-      runner: blacksmith-16vcpu-ubuntu-2404-arm
+      runner: ubuntu-24.04-arm
       platform: linux
       target: AppImage
       arch: arm64
@@ -805,7 +805,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: Windows x64
-      runner: blacksmith-16vcpu-ubuntu-2404
+      runner: ubuntu-24.04
       verify_runner: windows-2025
       platform: win
       target: nsis
@@ -830,7 +830,7 @@ jobs:
       relay_url: ${{ needs.relay_public_config.outputs.relay_url }}
       bundle_job: Build JS bundle
       label: Windows arm64
-      runner: blacksmith-16vcpu-ubuntu-2404
+      runner: ubuntu-24.04
       verify_runner: windows-11-arm
       platform: win
       target: nsis
@@ -845,7 +845,7 @@ jobs:
     name: Nitro Android APK
     needs: [preflight]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.release_channel == 'nightly' }}
-    runs-on: blacksmith-32vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     continue-on-error: true
     permissions:
@@ -917,7 +917,7 @@ jobs:
     name: Write release notes
     needs: [preflight]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.release_channel != 'preview' && needs.preflight.outputs.previous_tag != '' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     continue-on-error: true
     permissions:
@@ -990,7 +990,7 @@ jobs:
         nitro_android,
       ]
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.relay_public_config.result == 'success' && needs.build_bundle.result == 'success' && needs.quality.result == 'success' && needs.test.result == 'success' && needs.test_web.result == 'success' && needs.test_server.result == 'success' && needs.desktop_mac_arm64.result == 'success' && needs.desktop_mac_x64.result == 'success' && needs.desktop_linux_x64.result == 'success' && needs.desktop_linux_arm64.result == 'success' && needs.desktop_win_x64.result == 'success' && needs.desktop_win_arm64.result == 'success' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: write
@@ -1024,7 +1024,7 @@ jobs:
         timeout-minutes: 5
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          PACKAGE_NAME: com.t3tools.t3code
+          PACKAGE_NAME: co.codepassion.c9nwork
           APK_OUTPUT_DIR: ${{ runner.temp }}/android-apk
         run: |
           if [ -n "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
@@ -1127,12 +1127,12 @@ jobs:
         run: |
           {
             echo 'files<<EOF'
-            printf 'release-assets/T3-Code-*%s\n' \
+            printf 'release-assets/C9N-Work-*%s\n' \
               {arm64,x64}.{dmg,zip,exe} {arm64,x86_64}.AppImage {arm64,amd64}.deb
             printf 'release-assets/t3-*%s\n' \
               -{darwin-arm64,linux-arm64,linux-x64}.tar.gz -win32-{arm64,x64}.zip
             if [[ "${{ needs.preflight.outputs.release_channel }}" != "preview" ]]; then
-              printf 'release-assets/T3-Code-*%s.blockmap\n' {arm64,x64}.{dmg,zip,exe}
+              printf 'release-assets/C9N-Work-*%s.blockmap\n' {arm64,x64}.{dmg,zip,exe}
               # The merge above requires the macOS and Windows manifests.
               printf 'release-assets/*%s.yml\n' '' -linux -linux-arm64
             fi
@@ -1179,7 +1179,7 @@ jobs:
           > [!WARNING]
           > **This is a preview build. Do not install it unless you know exactly why you are here.**
           >
-          > Preview builds are cut by maintainers from unreleased branches to exercise the release pipeline. They can be broken, receive no fixes, are never offered as updates, and are not supported. If you want T3 Code, install the [latest release](https://github.com/pingdotgg/t3code/releases/latest) or a nightly instead.
+          > Preview builds are cut by maintainers from unreleased branches to exercise the release pipeline. They can be broken, receive no fixes, are never offered as updates, and are not supported. If you want C9N Work, install the [latest release](https://github.com/pingdotgg/t3code/releases/latest) or a nightly instead.
 
           Built from `${{ needs.preflight.outputs.ref }}`.
           EOF
@@ -1222,7 +1222,7 @@ jobs:
     name: Check the update feed
     needs: [preflight, release]
     if: ${{ !cancelled() && github.repository == 'pingdotgg/t3code' && ((github.event_name == 'schedule' && vars.PAUSE_NIGHTLY != 'true') || needs.preflight.outputs.release_channel == 'nightly') }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: write
@@ -1290,7 +1290,7 @@ jobs:
     name: Publish CLI to npm
     needs: [preflight, build_bundle, release]
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
-    runs-on: ubuntu-24.04 # blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04 # ubuntu-24.04
     timeout-minutes: 15
     # npm's trusted publisher for `t3` names this environment, which admits only
     # main and v* tags.
@@ -1386,7 +1386,7 @@ jobs:
     name: Build hosted web app
     needs: [preflight, relay_public_config, relay_tracing_config]
     if: ${{ !cancelled() && needs.relay_public_config.result == 'success' && needs.relay_tracing_config.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       deployment_url: ${{ steps.deploy.outputs.deployment_url }}
@@ -1448,7 +1448,11 @@ jobs:
             exit 1
           fi
 
-          router_url="${T3CODE_WEB_ROUTER_URL:-https://app.t3.codes}"
+          if [[ -z "${T3CODE_WEB_ROUTER_URL:-}" ]]; then
+            echo "Set the T3CODE_WEB_ROUTER_URL repository variable to deploy the hosted web app; there is no default host." >&2
+            exit 1
+          fi
+          router_url="$T3CODE_WEB_ROUTER_URL"
           if [[ "${{ needs.preflight.outputs.release_channel }}" == "stable" ]]; then
             channel_name="latest"
           else
@@ -1489,7 +1493,7 @@ jobs:
     name: Deploy hosted web app
     needs: [preflight, build_web, release, publish_cli]
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build_web.result == 'success' && needs.release.result == 'success' && needs.publish_cli.result == 'success' && needs.preflight.outputs.release_channel != 'preview' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       DEPLOYMENT_URL: ${{ needs.build_web.outputs.deployment_url }}
@@ -1539,9 +1543,13 @@ jobs:
             exit 1
           fi
 
-          router_url="${T3CODE_WEB_ROUTER_URL:-https://app.t3.codes}"
-          latest_domain="${T3CODE_WEB_LATEST_DOMAIN:-latest.app.t3.codes}"
-          nightly_domain="${T3CODE_WEB_NIGHTLY_DOMAIN:-nightly.app.t3.codes}"
+          if [[ -z "${T3CODE_WEB_ROUTER_URL:-}" || -z "${T3CODE_WEB_LATEST_DOMAIN:-}" || -z "${T3CODE_WEB_NIGHTLY_DOMAIN:-}" ]]; then
+            echo "Set the T3CODE_WEB_ROUTER_URL, T3CODE_WEB_LATEST_DOMAIN and T3CODE_WEB_NIGHTLY_DOMAIN repository variables to alias the hosted web app; there is no default host." >&2
+            exit 1
+          fi
+          router_url="$T3CODE_WEB_ROUTER_URL"
+          latest_domain="$T3CODE_WEB_LATEST_DOMAIN"
+          nightly_domain="$T3CODE_WEB_NIGHTLY_DOMAIN"
           router_domain="${router_url#http://}"
           router_domain="${router_domain#https://}"
           router_domain="${router_domain%%/*}"
@@ -1575,7 +1583,7 @@ jobs:
     name: Build marketing site
     needs: [preflight]
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.preflight.outputs.release_channel == 'nightly' }}
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       deployment_url: ${{ steps.deploy.outputs.deployment_url }}
@@ -1655,7 +1663,7 @@ jobs:
     name: Deploy marketing site
     needs: [preflight, build_marketing, release]
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build_marketing.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'nightly' }}
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       DEPLOYMENT_URL: ${{ needs.build_marketing.outputs.deployment_url }}
@@ -1711,7 +1719,7 @@ jobs:
     name: Finalize release
     if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.release.result == 'success' && needs.preflight.outputs.release_channel == 'stable' }}
     needs: [preflight, release]
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       # No owner input: the token covers this repository only, with contents write.
@@ -1791,7 +1799,7 @@ jobs:
       needs.deploy_web.result == 'success' &&
       (needs.finalize.result == 'success' || needs.finalize.result == 'skipped')
     needs: [preflight, relay_public_config, release, deploy_web, finalize]
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Checkout

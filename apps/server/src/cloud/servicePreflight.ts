@@ -68,14 +68,14 @@ export type ServicePreflightResult =
 /** What a trial risks under a launcher that may have a fixed deadline. Absent for a local
     `t3 update` and under a launcher that says it waits for migrations. */
 export interface ServicePreflightTrial {
-  /** Updates the same T3 home from a shell on the host. */
+  /** Updates the same C9N Work home from a shell on the host. */
   readonly updateCommand: string;
-  /** Restarts the service of that T3 home. */
+  /** Restarts the service of that C9N Work home. */
   readonly restartCommand?: string | undefined;
   /** The launcher process that would run the trial: null when it cannot be identified, undefined
       when no server asked, as for a local update from a shell with a server's context. */
   readonly runningLauncherVersion?: string | null | undefined;
-  /** The launcher a service restart would start, when the service runs this T3 home. */
+  /** The launcher a service restart would start, when the service runs this C9N Work home. */
   readonly nextLauncherVersion?: string | undefined;
   /** The runtime a protocol-3 launcher was installed from. */
   readonly launcherVersion?: string | undefined;
@@ -164,7 +164,7 @@ export function runServicePreflight(input: {
   const { launcherVersion, lastUpdate, liveBytes } = trial;
   const runLocally = [
     "Nothing was stopped or changed.",
-    `On the server machine, in a terminal outside T3 Code, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
+    `On the server machine, in a terminal outside C9N Work, stop the service, copy ${input.databasePath} and any -wal and -shm files beside it (this way makes no backup), then run \`${trial.updateCommand}\`.`,
     "It has no time limit, and the server is down until the upgrade ends.",
     "It also starts a current launcher, which waits while the database upgrades, so later updates can run from the app.",
   ];
@@ -320,7 +320,7 @@ export const runningLauncherVersion = Effect.gen(function* () {
 );
 
 /** The version of the launcher the installed service definition starts next, which can be newer than
-    the running one. With `baseDir`, only when the service runs that T3 home. */
+    the running one. With `baseDir`, only when the service runs that C9N Work home. */
 export const installedLauncherVersion = Effect.fn(
   "cloud.service_preflight.installed_launcher_version",
 )(function* (baseDir?: string) {

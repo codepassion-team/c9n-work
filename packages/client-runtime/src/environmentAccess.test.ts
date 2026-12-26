@@ -66,7 +66,7 @@ describe("canRevokeOtherClients", () => {
 
 describe("resolveCurrentOriginPairingUrl", () => {
   it.each([
-    ["t3code://app/settings/connections", null],
+    ["c9n://app/settings/connections", null],
     ["http://127.0.0.1:3774/settings", null],
     ["http://127.0.0.2:3773/settings", null],
     ["http://[::ffff:127.0.0.1]:3773/settings", null],
@@ -160,6 +160,22 @@ describe("connectedPairingEndpoints", () => {
       "http://192.168.1.5:3773/pair#token=CODE",
       "http://100.80.1.2:3773/pair#token=CODE",
     ]);
+  });
+
+  it("offers the address itself, not a hosted page, while the build has no hosted app", () => {
+    const saved = bearer("https://host.t3.example/");
+    const options = pairingShareOptions({
+      endpoints: connectedPairingEndpoints({
+        entry: { ...saved, enabled: true },
+        directEndpoints: undefined,
+        prepared: { target: relayTarget, httpBaseUrl: "https://host.t3.example/" },
+        connectHttpBaseUrl: "https://host.t3.example/",
+      }),
+      credential: "CODE",
+      hostedAppUrl: undefined,
+    });
+
+    expect(options.map(({ url }) => url)).toEqual(["https://host.t3.example/pair#token=CODE"]);
   });
 
   it("offers nothing when the environment is only known by a loopback address", () => {

@@ -1127,7 +1127,7 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
-  it("recovers T3 identity from fx calls titled with a display name", () => {
+  it("recovers C9N Work identity from fx calls titled with a display name", () => {
     // fx 0.0.20 names the call in `name` and `_meta.fx.toolCall.mcp`; `title` is for display.
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",
@@ -1167,8 +1167,8 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
-  it("unwraps fx tool_call proxy calls to the T3 tool they run", () => {
-    // Captured from fx 0.0.20 when it loads T3's tools lazily through tool_search.
+  it("unwraps fx tool_call proxy calls to the C9N Work tool they run", () => {
+    // Captured from fx 0.0.20 when it loads C9N Work's tools lazily through tool_search.
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",
       toolCallId: "mcp_t3-code_tool_call-1796988930686612895-11",
@@ -1214,7 +1214,7 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
-  it("recovers T3 identity from acp-mcp-call fallback commands", () => {
+  it("recovers C9N Work identity from acp-mcp-call fallback commands", () => {
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",
       toolCallId: "exec-1",
@@ -1275,7 +1275,7 @@ describe("extractMcpToolCallIdentity", () => {
     }
   });
 
-  it("recovers T3 identity from pi-acp title-only fallback execs", () => {
+  it("recovers C9N Work identity from pi-acp title-only fallback execs", () => {
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",
       toolCallId: "call_JdxnvzjHHrbvyASTLVekLYWV|fc_08f5a805a7159aa6016a7ec4afad548191",
@@ -1300,7 +1300,7 @@ describe("extractMcpToolCallIdentity", () => {
     });
   });
 
-  it("recovers T3 identity across the registry agents' naming conventions", () => {
+  it("recovers C9N Work identity across the registry agents' naming conventions", () => {
     for (const title of [
       "t3-code___delegate_task",
       "t3-code-delegate_task",
@@ -1332,7 +1332,7 @@ describe("extractMcpToolCallIdentity", () => {
     }
   });
 
-  it("unwraps T3 tool_call proxy invocations to the target tool and arguments", () => {
+  it("unwraps C9N Work tool_call proxy invocations to the target tool and arguments", () => {
     const htmlArgs = { title: "Chart", html: "<p>hi</p>", height: 320 };
     expect(
       extractMcpToolCallIdentity(
@@ -1394,7 +1394,7 @@ describe("extractMcpToolCallIdentity", () => {
       input: htmlArgs,
     });
 
-    // A bare non-T3 `tool_call` title must not be misclassified as a T3 proxy call.
+    // A bare non-T3 `tool_call` title must not be misclassified as a C9N Work proxy call.
     expect(
       extractMcpToolCallIdentity(
         toolCallFromUpdate({
@@ -1409,7 +1409,7 @@ describe("extractMcpToolCallIdentity", () => {
     ).toBeUndefined();
   });
 
-  it("recovers T3 identity from Kiro's @-scoped titles", () => {
+  it("recovers C9N Work identity from Kiro's @-scoped titles", () => {
     for (const tool of ["html_render", "t3_thread_read", "delegate_task"]) {
       const toolCall = toolCallFromUpdate({
         sessionUpdate: "tool_call",
@@ -1456,7 +1456,7 @@ describe("extractMcpToolCallIdentity", () => {
     ).toBeUndefined();
   });
 
-  it("unwraps T3 tool_call when Antigravity routes it through call_mcp_tool", () => {
+  it("unwraps C9N Work tool_call when Antigravity routes it through call_mcp_tool", () => {
     const toolCall = toolCallFromUpdate({
       sessionUpdate: "tool_call",
       toolCallId: "call-mcp-proxy-1",

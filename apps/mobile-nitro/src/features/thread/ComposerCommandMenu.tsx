@@ -129,7 +129,7 @@ type CommandItem =
     }
   | {
       readonly id: string;
-      /** T3's own commands, which the composer runs rather than sends. */
+      /** C9N Work's own commands, which the composer runs rather than sends. */
       readonly type: "command";
       readonly command: "side" | "btw" | "clear" | "fork" | "usage" | "secret" | "wrapped";
       readonly label: string;
@@ -283,7 +283,7 @@ const PULL_REQUEST_STATE_LABELS = {
   merged: msg({ context: "pull request state" })`merged`,
 } as const;
 
-/** `/`: apps/mobile's T3 and provider commands, then skills. */
+/** `/`: apps/mobile's C9N Work and provider commands, then skills. */
 function slashItems(input: {
   readonly trigger: ComposerTrigger;
   readonly atPromptStart: boolean;
@@ -323,9 +323,9 @@ function slashItems(input: {
     }
   };
   // Like /model, /wrapped and /secret work anywhere in a message.
-  local("wrapped", resolve(msg("Open your T3 Code Wrapped 2026")));
+  local("wrapped", resolve(msg("Open your C9N Work Wrapped 2026")));
   if (input.offersSecret) local("secret", resolve(msg("Add a key or password, kept out of chat")));
-  // Providers expand commands only at the start of a message, and T3's own run only there too.
+  // Providers expand commands only at the start of a message, and C9N Work's own run only there too.
   if (input.atPromptStart && input.local.sideChatUnavailableReason === null) {
     local("side", resolve(msg("Ask a side question in a new side chat")));
     local("btw", resolve(msg("Same as /side")));

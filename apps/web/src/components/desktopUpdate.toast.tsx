@@ -48,6 +48,7 @@ function ReleaseNotesLink({
   );
 }
 
+/** @public */
 export function showDesktopUpdateDownloadedToast(
   shell: DesktopUpdateShell,
   state: DesktopUpdateState,

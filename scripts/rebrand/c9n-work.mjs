@@ -23,7 +23,11 @@ const EXCLUDED_PREFIXES = [
   "patches/",
   "scripts/rebrand/",
 ];
+// Built from the web app by sync.sh. Its minified code has names like T3, which the text rules
+// would turn into a syntax error.
+const WRAPPED_BUNDLE = "apps/mobile/src/features/wrapped/wrappedWebBundle.generated.json";
 const EXCLUDED_FILES = new Set([
+  WRAPPED_BUNDLE,
   "LICENSE",
   "TRADEMARK.md",
   "AGENTS.md",
@@ -45,6 +49,7 @@ const SAMPLE_TEXT_TESTS = new Set([
   "packages/shared/src/paletteSearch.test.ts",
   "packages/shared/src/speech.test.ts",
   "apps/server/src/speech/SpeechService.test.ts",
+  "apps/server/src/speech/customWords.test.ts",
 ]);
 // Lines about trademarks must keep naming T3 Code truthfully.
 const PROTECTED_LINE = /trademark/i;
@@ -66,6 +71,8 @@ const TEXT_RULES = [
   [/com\\\.t3tools\\\./g, "co\\.codepassion\\."],
   // Electron profile.
   [/\bt3code-v2\b/g, "c9n-work"],
+  // The Wrapped image people save and share.
+  [/\bt3-code-wrapped-/g, "c9n-work-wrapped-"],
   // Troubleshooting anchors follow the rebranded headings in docs/user/t3-connect-troubleshooting.md.
   [
     /the-tunnel-works-but-t3-code-does-not-answer/g,
@@ -100,6 +107,8 @@ const REPOSITORY_LINK_FILES = new Set([
   "apps/web/src/components/settings/MultipleAccountsNote.tsx",
   "apps/web/src/components/workflows/WorkflowRunsView.tsx",
   "apps/web/src/lib/bootError.ts",
+  "packages/client-runtime/src/newProvider.ts",
+  "packages/provider-cursor/src/server/adapter.ts",
 ]);
 const REPOSITORY_LINK = /github\.com\/pingdotgg\/t3code/g;
 const OWN_REPOSITORY = "github.com/codepassion-team/c9n-work";
@@ -177,14 +186,15 @@ function write(file, content) {
   NodeFS.writeFileSync(NodePath.join(ROOT, file), content);
 }
 
-// Exact edits fail loudly, so an upstream refactor that moves one cannot silently skip it.
-// The "already applied" test ignores whitespace and commas before a closing bracket: vp fmt may
-// reflow an edit after it lands. An insertion keeps `from` inside `to`, so `from` stays findable;
-// it counts as applied once `to` is there, or every run would insert it again.
+// An edit that upstream's refactors made stale must fail, not be skipped. So a deletion keeps a
+// neighbour in `from` and `to` (an empty `to` always looks applied), and an insertion, with `from`
+// inside `to`, counts as applied once `to` is there. The test ignores whitespace and commas before
+// a closing bracket, because vp fmt may reflow an edit after it lands.
 const squash = (text) => text.replace(/\s+/g, "").replace(/,(?=[)\]}]|$)/g, "");
 function edit(file, edits) {
   let text = NodeFS.readFileSync(NodePath.join(ROOT, file), "utf8");
   for (const [from, to] of edits) {
+    if (squash(to) === "") throw new Error(`${file}: an edit needs text left to find`);
     const applied = squash(text).includes(squash(to));
     if (applied && (!text.includes(from) || to.includes(from))) continue;
     if (!text.includes(from)) throw new Error(`${file}: expected to find ${JSON.stringify(from)}`);
@@ -457,7 +467,16 @@ const SCHEME_EDITS = {
     [`/^t3code(-dev|-preview)?:\\/*$/`, `/^c9n(-dev|-preview)?:\\/*$/`],
   ],
   "apps/mobile/src/features/connection/pairing.ts": [
-    [`url.protocol === "t3code:"`, `url.protocol === "c9n:"`],
+    [
+      `  "t3code:",\n  "t3code-dev:",\n  "t3code-preview:",`,
+      `  "c9n:",\n  "c9n-dev:",\n  "c9n-preview:",`,
+    ],
+  ],
+  "apps/mobile-nitro/src/features/settings/pairing.ts": [
+    [
+      `  "t3code:",\n  "t3code-dev:",\n  "t3code-preview:",`,
+      `  "c9n:",\n  "c9n-dev:",\n  "c9n-preview:",`,
+    ],
   ],
   "apps/mobile/src/features/agent-awareness/androidNotifications.ts": [[`?? "t3code"`, `?? "c9n"`]],
   "apps/mobile/modules/t3-agent-notifications/android/src/main/java/expo/modules/t3agentnotifications/AgentNotifications.kt":
@@ -544,15 +563,13 @@ function applyCommandRename() {
       .join("\n");
     if (next !== text) write(file, next);
   }
-  edit("apps/server/src/cli/server.ts", [["Same as `t3`.", "Same as `" + CLI + "`."]]);
+  edit("apps/server/src/cli/serverCommand.ts", [["Same as `t3`.", "Same as `" + CLI + "`."]]);
   edit("apps/server/src/cli/invocation.ts", [
     ["return `t3 ${input.subcommand}`;", "return `" + CLI + " ${input.subcommand}`;"],
     ["command !== `t3 ${subcommand}`", "command !== `" + CLI + " ${subcommand}`"],
     [`resolveCommandPath("t3")`, `resolveCommandPath("${CLI}")`],
   ]);
-  edit("apps/web/src/lib/bootError.ts", [
-    [`state.onPath ? "t3 triage"`, `state.onPath ? "${CLI} triage"`],
-  ]);
+  edit("apps/web/src/lib/bootError.ts", [[`? "t3 triage"`, `? "${CLI} triage"`]]);
   edit("apps/web/src/components/settings/settingsSearch.ts", [
     [`msg("t3 command")`, `msg("${CLI} command")`],
   ]);
@@ -721,9 +738,17 @@ function applyOwnHomeLinks() {
       'export const GUIDE = "https://t3.codes/docs/custom-frontends";\nexport const TERMS = "https://t3.codes/terms-of-service#liability";',
       `export const GUIDE = "${guide}";`,
     ],
+    // renderHtml throws on a slot without a value, so these go together with the template's line.
+    ["    terms: TERMS,\n    guide: GUIDE,", "    guide: GUIDE,"],
     [
-      '<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>\n',
-      "",
+      '    liability: escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited."))),\n    termsLabel: escapeHtml(m(msg("Terms of Service"))),\n    guideLabel:',
+      "    guideLabel:",
+    ],
+  ]);
+  edit("apps/desktop/src/window/frontendPicker.html", [
+    [
+      '          <p>__permissions__</p>\n          <p>__liability__ <a href="__terms__">__termsLabel__</a></p>\n',
+      "          <p>__permissions__</p>\n",
     ],
   ]);
   edit("apps/desktop/src/window/DesktopFrontendPicker.ts", [
@@ -774,6 +799,13 @@ function applyOwnHomeLinks() {
     [
       '// Redirects to the App Store or Google Play to match the phone that opens it.\nexport const MOBILE_APP_URL = "https://t3.codes/mobile";',
       `export const MOBILE_APP_URL = "${OWN_RELEASES}";`,
+    ],
+  ]);
+  // Every channel is on the same page: the releases list has stable and beta builds.
+  edit("packages/shared/src/cliRelease.ts", [
+    [
+      'export function desktopDownloadPage(channel: "latest" | "nightly"): string {\n  return channel === "nightly"\n    ? "https://t3.codes/download?channel=nightly"\n    : "https://t3.codes/download";\n}',
+      `export function desktopDownloadPage(_channel: "latest" | "nightly"): string {\n  return "${OWN_RELEASES}";\n}`,
     ],
   ]);
   edit("apps/web/src/lib/bootError.ts", [
@@ -860,8 +892,12 @@ function applyTargetedEdits() {
   edit("apps/server/src/cli/browser.ts", [
     [`path.join(home, ".t3")`, `path.join(home, ".c9n-work")`],
   ]);
-  edit("apps/server/src/device/sshDeviceScript.ts", [
-    [`path.join(os.homedir(), '.t3', 'device')`, `path.join(os.homedir(), '.c9n-work', 'device')`],
+  // The script that runs on an SSH device host, and the server that runs commands in its folder.
+  edit("apps/server/src/device/sshDevice.raw.cjs", [
+    [`path.join(os.homedir(), ".t3", "device")`, `path.join(os.homedir(), ".c9n-work", "device")`],
+  ]);
+  edit("apps/server/src/device/SshDeviceHost.ts", [
+    ["$HOME/.t3/device/hosts/", "$HOME/.c9n-work/device/hosts/"],
   ]);
   for (const file of [
     "apps/server/scripts/migrate-dev-db.ts",
@@ -891,7 +927,7 @@ function applyTargetedEdits() {
   // Upstream builds Windows on Linux, where the server compile cache (about 40 files) cannot be
   // generated. We build on a Windows runner, which ships the cache, so the payload cap grows by it.
   edit("scripts/build-desktop-artifact.ts", [
-    [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
+    [`WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 90;`, `WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 128;`],
   ]);
   // Upstream's CI runs on Blacksmith machines; ours on GitHub's ubuntu-24.04 (see RUNNER_LABELS),
   // where scripts/knip-check.test.ts (four real Knip runs) took 79 s under the parallel suite and
@@ -902,8 +938,8 @@ function applyTargetedEdits() {
   // Same runners: threadRequests.test.ts's megabyte case takes 0.65 s here, over 5 s there.
   edit("packages/client-runtime/vite.config.ts", [
     [
-      `    environment: "node",\n    include: ["src/**/*.test.ts"],`,
-      `    environment: "node",\n    include: ["src/**/*.test.ts"],\n    testTimeout: 30_000,`,
+      `    include: ["src/**/*.test.ts", "stories/**/*.story.ts", "benchmarks/**/*.test.ts"],\n`,
+      `    include: ["src/**/*.test.ts", "stories/**/*.story.ts", "benchmarks/**/*.test.ts"],\n    testTimeout: 30_000,\n`,
     ],
   ]);
   // Same runners: the Test job passed every test but ran out of upstream's 10 minutes.
@@ -1012,12 +1048,23 @@ function applyTargetedEdits() {
   // opens the newest release page instead; installing stays by hand.
   edit("apps/web/src/components/sidebar/SidebarUpdatePill.tsx", [
     [
-      `  {\n    notifyDownloaded,\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<boolean> {\n  try {\n    const result = await bridge.downloadUpdate();\n    if (result.completed && notifyDownloaded) {\n      showDesktopUpdateDownloadedToast(bridge, result.state);\n    }\n    const actionError = shouldToastDesktopUpdateActionResult(result)\n      ? getDesktopUpdateActionError(result)\n      : null;\n    if (actionError) reportError(m(msg("Could not download update")), actionError);\n    return result.completed;\n  } catch (error) {`,
-      `  {\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<boolean> {\n  try {\n    await bridge.openExternal(\`\${getDesktopUpdateReleaseHistoryUrl()}/latest\`);\n    return false;\n  } catch (error) {`,
+      `  {\n    notifyDownloaded,\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<string | null> {\n  try {\n    const result = await bridge.downloadUpdate();\n    if (result.completed && notifyDownloaded) {\n      showDesktopUpdateDownloadedToast(bridge, result.state, await getMessages());\n    }\n    const actionError = getDesktopUpdateActionError(result);\n    if (actionError)\n      reportError((await getMessages())(msg("Could not download update")), actionError);\n    return result.completed ? getDesktopUpdateDownloadedVersion(result.state) : null;\n  } catch (error) {`,
+      `  {\n    reportError = toastUpdateError,\n  }: { readonly notifyDownloaded: boolean; readonly reportError?: ReportLocalUpdateError },\n): Promise<string | null> {\n  try {\n    await bridge.openExternal(\`\${getDesktopUpdateReleaseHistoryUrl()}/latest\`);\n    return null;\n  } catch (error) {`,
+    ],
+    [
+      `} from "../desktopUpdate.logic";\nimport { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";\n`,
+      `} from "../desktopUpdate.logic";\n`,
     ],
     [
       `  getDesktopUpdateInstallConfirmationMessage,\n  installDesktopUpdate,`,
       `  getDesktopUpdateInstallConfirmationMessage,\n  getDesktopUpdateReleaseHistoryUrl,\n  installDesktopUpdate,`,
+    ],
+  ]);
+  // Only that in-app download showed this toast, and CI's knip check reports unused exports.
+  edit("apps/web/src/components/desktopUpdate.toast.tsx", [
+    [
+      `export function showDesktopUpdateDownloadedToast(`,
+      `/** @public */\nexport function showDesktopUpdateDownloadedToast(`,
     ],
   ]);
   // The app menu's Check for Updates… does the same from the main process.
@@ -1025,6 +1072,13 @@ function applyTargetedEdits() {
     [
       `    if (response === 0) yield* updates.download;`,
       `    if (response === 0) {\n      yield* Effect.promise(() =>\n        Electron.shell\n          .openExternal("https://${OWN_REPOSITORY}/releases/latest")\n          .then(\n            () => undefined,\n            () => undefined,\n          ),\n      );\n    }`,
+    ],
+  ]);
+  // An unpacked Linux AppImage gets a manual update notice only when it reads the project's own feed.
+  edit("apps/desktop/src/updates/DesktopUpdates.ts", [
+    [
+      `feed.owner === "pingdotgg" && feed.repo === "t3code"`,
+      `feed.owner === "codepassion-team" && feed.repo === "c9n-work"`,
     ],
   ]);
   // Team links rail (issue #10): a self-contained column inside the thread sidebar. Mounting it is
@@ -1054,32 +1108,16 @@ function applyTargetedEdits() {
       `<div className="flex w-[19rem] min-w-0 flex-col overflow-hidden">`,
     ],
   ]);
-  // Product analytics: off unless the user opts in (T3CODE_TELEMETRY_ENABLED=1), and even then
-  // only to an ingest host and key the user sets. Upstream's defaults (ingest.t3.codes and its
-  // project key) are gone, so an opt-in never reaches T3. There is no C9N Work privacy policy
-  // yet, so its link points at this repository.
+  // Product analytics: upstream collects at its Minimal level by default and sends to
+  // ingest.t3.codes. That default host is gone, and without a host the level is locked to Off, so
+  // Settings and first run say it is off and neither an old choice nor T3CODE_TELEMETRY_ENABLED
+  // turns it on. There is no C9N Work privacy policy yet, so its link points at this repository.
   edit("apps/server/src/telemetry/AnalyticsService.ts", [
-    [
-      `import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";`,
-      `import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";`,
-    ],
-    [
-      `const enabledByDefault = !isCiEnvironment(hostEnvironment);`,
-      `const enabledByDefault = false;`,
-    ],
-    [
-      `Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m")`,
-      `Config.withDefault("")`,
-    ],
     [`Config.withDefault("https://ingest.t3.codes")`, `Config.withDefault("")`],
     [
-      `if (!enabledAtStartup || !policyAllows || isDoNotTrackSet(hostEnvironment))`,
-      `if (\n      !enabledAtStartup ||\n      !policyAllows ||\n      isDoNotTrackSet(hostEnvironment) ||\n      telemetryConfig.ingestHost.trim() === "" ||\n      telemetryConfig.ingestKey.trim() === ""\n    )`,
+      `    const status = resolveTelemetryStatus({ env: hostEnvironment, configuredTier, deniedByPolicy });\n`,
+      `    const status = resolveTelemetryStatus({ env: hostEnvironment, configuredTier, deniedByPolicy });\n    // C9N Work has no ingest service, so telemetry stays off until the user names a host of their own.\n    if (telemetryConfig.ingestHost.trim() === "" && status.lockedBy !== "managed_policy") {\n      return { ...status, effectiveTier: "off", lockedBy: "environment", lockDetail: "C9N Work" };\n    }\n`,
     ],
-  ]);
-  // Analytics no longer asks whether it runs in CI, so only relay tracing uses this check.
-  edit("packages/shared/src/otelEnvironment.ts", [
-    [`export const isCiEnvironment = (`, `const isCiEnvironment = (`],
   ]);
   // Upstream packages Windows on Linux, where this cache step never runs. We package on a Windows
   // runner, and the cache's ~75 files push the payload past the 128-file Windows limit.
@@ -1091,26 +1129,31 @@ function applyTargetedEdits() {
   ]);
   edit("apps/server/src/telemetry/AnalyticsService.test.ts", [
     [
-      "  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {",
-      "  telemetryEnv: {\n    readonly T3CODE_TELEMETRY_ENABLED?: boolean;\n    readonly T3CODE_TELEMETRY_KEY?: string;\n    readonly T3CODE_TELEMETRY_HOST?: string;\n  } = {",
+      `  readonly holdFirstSend?: Effect.Effect<void>;\n}\n`,
+      `  readonly holdFirstSend?: Effect.Effect<void>;\n  /** The ingest host; blank is how C9N Work ships. */\n  readonly host?: string;\n  readonly base?: typeof AnalyticsService.layer;\n}\n`,
     ],
     [
-      `          ...telemetryEnv,\n          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n        }),`,
-      `          T3CODE_TELEMETRY_KEY: "phc_test_key",\n          T3CODE_TELEMETRY_HOST: "http://localhost",\n          ...telemetryEnv,\n        }),`,
+      `  { env = {}, policy, settings = {}, statuses = [204], holdFirstSend }: Harness = {},\n`,
+      `  {\n    env = {},\n    policy,\n    settings = {},\n    statuses = [204],\n    holdFirstSend,\n    host = "http://localhost",\n    base = AnalyticsService.layer,\n  }: Harness = {},\n`,
+    ],
+    [
+      `        AnalyticsService.layer.pipe(\n          Layer.provide(\n            Layer.mergeAll(\n              ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),\n              ConfigProvider.layer(\n                ConfigProvider.fromUnknown({\n                  T3CODE_TELEMETRY_HOST: "http://localhost",\n                  // A name`,
+      `        base.pipe(\n          Layer.provide(\n            Layer.mergeAll(\n              ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),\n              ConfigProvider.layer(\n                ConfigProvider.fromUnknown({\n                  T3CODE_TELEMETRY_HOST: host,\n                  // A name`,
+    ],
+    // Without a host nothing is queued, and this test is about a send that hangs.
+    [
+      `              ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),\n              Layer.succeed(HostProcess.Environment, {}),\n`,
+      `              ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),\n              ConfigProvider.layer(\n                ConfigProvider.fromUnknown({ T3CODE_TELEMETRY_HOST: "http://localhost" }),\n              ),\n              Layer.succeed(HostProcess.Environment, {}),\n`,
     ],
     // Both tests in one edit: two insertions before the same anchor would each push the other
     // out of its `to`, and every run would add them again.
     [
-      `  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
-      `  it.effect("sends nothing when opted in without an ingest host and key of the user's own", () =>\n    Effect.gen(function* () {\n      const optedIn = (env: Parameters<typeof analyticsLayerWith>[2]) =>\n        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, {\n          T3CODE_TELEMETRY_ENABLED: true,\n          ...env,\n        });\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_HOST: "" }), []);\n      assert.deepEqual(yield* optedIn({ T3CODE_TELEMETRY_KEY: " " }), []);\n      assert.equal((yield* optedIn({})).length, 1);\n    }),\n  );\n\n  it.effect("the shipped layer sends nothing, even when opted in with a host and key", () =>\n    Effect.gen(function* () {\n      const requestsWith = (base: typeof AnalyticsService.layer) =>\n        Effect.gen(function* () {\n          const urls: Array<string> = [];\n          const client = HttpClient.make((request) => {\n            urls.push(request.url);\n            return respondWithStatus(204)(request);\n          });\n          yield* Effect.gen(function* () {\n            yield* recordTwentyEvents;\n            yield* (yield* AnalyticsService.AnalyticsService).flush;\n          }).pipe(Effect.provide(analyticsLayerWith(client, undefined, undefined, base)));\n          return urls;\n        });\n      assert.notDeepEqual(yield* requestsWith(AnalyticsService.layer), []);\n      assert.deepEqual(yield* requestsWith(AnalyticsService.layerOffline), []);\n    }),\n  );\n\n  it.effect("sends nothing while DO_NOT_TRACK is set", () =>`,
-    ],
-    [
-      `  },\n) =>\n  AnalyticsService.layer.pipe(\n    Layer.provideMerge(`,
-      `  },\n  base: typeof AnalyticsService.layer = AnalyticsService.layer,\n) =>\n  base.pipe(\n    Layer.provideMerge(`,
+      `  it.effect("sends nothing when a managed policy or CI turns it off", () =>`,
+      `  it.effect("is locked off, whatever was chosen, until the user names an ingest host", () =>\n    Effect.gen(function* () {\n      const batches = yield* sentBy(\n        (analytics) =>\n          Effect.gen(function* () {\n            const locked = {\n              effectiveTier: "off",\n              lockedBy: "environment",\n              lockDetail: "C9N Work",\n            } as const;\n            assert.deepInclude(yield* analytics.status, locked);\n            const refused = yield* Effect.flip(analytics.setTier({ tier: "full" }));\n            assert.equal(refused._tag, "TelemetryLockedError");\n            assert.isFalse(\n              yield* analytics.record("feature.used", { feature: "terminal.open" }),\n            );\n            yield* analytics.flush;\n          }),\n        {\n          host: " ",\n          env: { T3CODE_TELEMETRY_ENABLED: "true" },\n          settings: { telemetryTier: "full" },\n        },\n      );\n      assert.deepEqual(batches, []);\n    }),\n  );\n\n  it.effect("the shipped layer sends nothing, even to an ingest host the user names", () =>\n    Effect.gen(function* () {\n      const batchesFrom = (base: typeof AnalyticsService.layer) =>\n        sentBy(\n          (analytics) =>\n            Effect.gen(function* () {\n              assert.isTrue(\n                yield* analytics.record("feature.used", { feature: "terminal.open" }),\n              );\n              yield* analytics.flush;\n            }),\n          { env: { T3CODE_TELEMETRY_ENABLED: "true" }, base },\n        );\n      assert.lengthOf(yield* batchesFrom(AnalyticsService.layer), 1);\n      assert.deepEqual(yield* batchesFrom(AnalyticsService.layerOffline), []);\n    }),\n  );\n\n  it.effect("sends nothing when a managed policy or CI turns it off", () =>`,
     ],
   ]);
-  // Beyond the opt-in and the empty host and key, the server runs the service with an HTTP client
-  // that answers every request itself, so no setting can make analytics reach the network.
+  // Beyond the lock and the empty host, the server runs the service with an HTTP client that
+  // answers every request itself, so no setting can make analytics reach the network.
   edit("apps/server/src/telemetry/AnalyticsService.ts", [
     [
       `export const layer = Layer.effect(AnalyticsService, make);`,
@@ -1119,8 +1162,8 @@ function applyTargetedEdits() {
   ]);
   edit("apps/server/src/server.ts", [
     [
-      `Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),`,
-      `Layer.provideMerge(AnalyticsService.layerOffline.pipe(Layer.provide(ManagedPolicy.layer))),`,
+      `        AnalyticsService.layer.pipe(\n          Layer.provide(ManagedPolicy.layer),`,
+      `        AnalyticsService.layerOffline.pipe(\n          Layer.provide(ManagedPolicy.layer),`,
     ],
   ]);
   // C9N Connect (sign-in through Clerk, the relay) runs on upstream's servers. Without a Clerk
@@ -1142,7 +1185,7 @@ function applyTargetedEdits() {
   ]);
   edit("apps/web/src/components/onboarding/WelcomePage.tsx", [
     [
-      `C9N Work collects pseudonymous product usage data to improve the app. To opt out, see the{" "}`,
+      `C9N Work collects pseudonymous product usage data to improve the app. To change the level\n          or turn it off, open Settings. For details, see the{" "}`,
       `C9N Work sends no product usage data unless you turn it on. See the{" "}`,
     ],
   ]);
@@ -1190,7 +1233,7 @@ function applyTargetedEdits() {
   edit("apps/server/src/terminal/Manager.ts", [
     [`TERM_PROGRAM = "t3code"`, `TERM_PROGRAM = "c9n-work"`],
   ]);
-  edit("apps/web/src/components/GitHubStarPrompt.tsx", [
+  edit("packages/client-runtime/src/githubStarPrompt.ts", [
     [`REPOSITORY = "pingdotgg/t3code"`, `REPOSITORY = "codepassion-team/c9n-work"`],
   ]);
   edit("apps/mobile/app.config.ts", [[`slug: "t3-code"`, `slug: "c9n-work"`]]);
@@ -1209,6 +1252,13 @@ function applyTargetedEdits() {
   edit("apps/server/src/cli/app.test.ts", [
     [`NodePath.join(root, ".t3")`, `NodePath.join(root, ".c9n-work")`],
   ]);
+  // Rows sort by name, and "C9N Work · cups" comes before "cups".
+  edit("packages/client-runtime/src/accessMatrix.test.ts", [
+    [
+      `      ["cups", "laptop", [1, 1]],\n      ["C9N Work · cups", null, [1]],`,
+      `      ["C9N Work · cups", null, [1]],\n      ["cups", "laptop", [1, 1]],`,
+    ],
+  ]);
   gitMove(
     "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml",
     "apps/desktop/resources/linux/co.codepassion.c9nwork.metainfo.xml",
@@ -1216,32 +1266,23 @@ function applyTargetedEdits() {
   edit("apps/desktop/resources/linux/co.codepassion.c9nwork.metainfo.xml", [
     [`<name>T3 Tools Inc.</name>`, `<name>Code Passion Co., Ltd.</name>`],
   ]);
-  // Wordmark suffixes and labels that sit beside the mark.
+  // Wordmark suffixes and labels that sit beside the mark. The product name is the copy now, so
+  // the untranslated-copy waivers have nothing left to waive.
   edit("apps/web/src/components/sidebar/SidebarChrome.tsx", [
     [`<T3Wordmark aria-label="T3" `, `<T3Wordmark brand aria-label="${PRODUCT}" `],
-    [`{"Code"}`, `{"${PRODUCT}"}`],
+    [
+      `        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n        {"Code"}\n`,
+      `        {"${PRODUCT}"}\n`,
+    ],
   ]);
   edit("apps/web/src/components/ui/standalone-page.tsx", [
     [
-      `<span className="text-lg font-medium tracking-tight">Code</span>`,
-      `<span className="text-lg font-medium tracking-tight">${PRODUCT}</span>`,
+      `          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n          <span className="text-lg font-medium tracking-tight">Code</span>\n`,
+      `          <span className="text-lg font-medium tracking-tight">${PRODUCT}</span>\n`,
     ],
   ]);
   edit("apps/mobile/src/components/CompactBrandTitle.tsx", [
     [`const WORDMARK_SUFFIX = "Code";`, `const WORDMARK_SUFFIX = "${PRODUCT}";`],
-  ]);
-  // The product name is the copy now; the untranslated-copy waivers have nothing left to waive.
-  edit("apps/web/src/components/sidebar/SidebarChrome.tsx", [
-    [
-      `        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n`,
-      ``,
-    ],
-  ]);
-  edit("apps/web/src/components/ui/standalone-page.tsx", [
-    [
-      `          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}\n`,
-      ``,
-    ],
   ]);
   // "C9N Connect" is one character longer than "T3 Connect"; settings descriptions cap at 200.
   edit("apps/web/src/components/settings/LabsSettingsPanel.tsx", [
@@ -1272,7 +1313,61 @@ function applyTargetedEdits() {
       '  const defs = text.match(/<defs>[\\s\\S]*?<\\/defs>/)?.[0] ?? "";\n  const body = text.match(/<g [^>]*>[\\s\\S]*<\\/g>/)?.[0] ?? (text.match(/<path[^>]*\\/>/g) ?? []).join("");\n  return yield* rasterize(\n    "foreground",\n    canvasSvg(size, `${defs}<g transform="${wordmarkTransform(size)}">${body}</g>`),',
     ],
   ]);
+  applyWrappedMarks();
   applyHostedAppDefaultEdits();
+}
+
+// Wrapped, the year in review, draws the mark on its start page and on the image people post. Ours
+// is square where upstream's is wide, so the boxes around it change too.
+function applyWrappedMarks() {
+  const pathAt = /(export const T3_WORDMARK_PATH =\n  )"[^"]+";/;
+  for (const file of [
+    "apps/web/src/components/t3WordmarkPath.ts",
+    "packages/client-runtime/src/state/wrapped.ts",
+  ]) {
+    const text = readText(file) ?? "";
+    if (!pathAt.test(text)) throw new Error(`${file}: wordmark path not found`);
+    write(file, text.replace(pathAt, `$1"${MARK_PATHS.join("")}";`));
+  }
+  edit("apps/web/src/components/t3WordmarkPath.ts", [
+    [
+      '/** The "T3" glyphs, in the 15.5309 37 94.3941 56.96 view box. Shared with canvas renderers. */\nexport const T3_WORDMARK_VIEWBOX = {\n  x: 15.5309,\n  y: 37,\n  width: 94.3941,\n  height: 56.96,\n}',
+      `/** The ${PRODUCT} mark, in the ${MARK_VIEWBOX} view box. Shared with canvas renderers. */\nexport const T3_WORDMARK_VIEWBOX = {\n  x: 80,\n  y: 80,\n  width: 480.27,\n  height: 480,\n}`,
+    ],
+  ]);
+  edit("apps/web/src/components/wrapped/scene.ts", [
+    [
+      "/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */\nexport const T3_MARK: Mark = {\n  x: 15.5309,\n  y: 37,\n  w: 94.3941,\n  h: 56,\n",
+      "export const T3_MARK: Mark = {\n  x: 80,\n  y: 80,\n  w: 480.27,\n  h: 480,\n",
+    ],
+  ]);
+  edit("apps/web/src/components/wrapped/shareCard.ts", [
+    [
+      `to set "Code" as tall as the ${PRODUCT} beside it.`,
+      "to set the name as tall as the mark beside it.",
+    ],
+    ['nameBase, "Code", nameSize', `nameBase, "${PRODUCT}", nameSize`],
+  ]);
+  edit("apps/mobile/src/features/wrapped/WrappedHorizonVisuals.tsx", [
+    [
+      "  const mark = Math.min(300, Math.round(width * 0.74));\n  const height = Math.round((mark * 56.96) / 94.3941);\n",
+      "  // Square, and as tall on the page as upstream's wide mark.\n  const mark = Math.round(Math.min(300, width * 0.74) * 0.6034);\n  const height = mark;\n",
+    ],
+    ['viewBox="15.5309 37 94.3941 56.96"', `viewBox="${MARK_VIEWBOX}"`],
+    [
+      '<Rect x="0" y="37" width="130" height="57" ',
+      '<Rect x="80" y="80" width="480.27" height="480" ',
+    ],
+    ['transform="translate(0, 130.96) scale(1, -1)"', 'transform="translate(0, 640) scale(1, -1)"'],
+  ]);
+  edit("apps/mobile-nitro/src/features/wrapped/WrappedScreen.tsx", [
+    [
+      "// The mark is 94.4 wide and 57 tall, so this square holds it and two thirds of its reflection.",
+      "// The mark is 480 wide and tall, so this square holds it and two thirds of its reflection.",
+    ],
+    ['viewBox="15.5309 37 94.3941 94.3941"', 'viewBox="80 80 795.5 795.5"'],
+    ["matrix(1 0 0 -1 0 187.92)", "matrix(1 0 0 -1 0 1120)"],
+  ]);
 }
 
 // Hosted-app defaults (#16): C9N Work never contacts, or links a user to, T3's hosted services
@@ -1306,13 +1401,10 @@ function applyHostedAppDefaultEdits() {
   ]);
   edit("apps/mobile-nitro/src/features/thread/Timeline.tsx", [
     [
-      'import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";\nimport { hostedThreadLink } from "@t3tools/shared/threadLinks";\nimport { AsyncResult, Atom } from "effect/reactivity";',
-      'import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";\nimport { copyableThreadLink } from "@t3tools/shared/threadLinks";\nimport { AsyncResult, Atom } from "effect/reactivity";',
+      'import { hostedThreadLink } from "@t3tools/shared/threadLinks";',
+      'import { copyableThreadLink } from "@t3tools/shared/threadLinks";',
     ],
-    [
-      '    <Pressable\n      onPress={() => openLink(hostedThreadLink(props.target))}\n      layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}',
-      '    <Pressable\n      onPress={() => openLink(copyableThreadLink(props.target))}\n      layout={{ width: 28, height: 28, alignItems: "center", justifyContent: "center" }}',
-    ],
+    ["openLink(hostedThreadLink(props.target))", "openLink(copyableThreadLink(props.target))"],
   ]);
   edit("apps/mobile/app.config.test.ts", [
     [
@@ -1344,8 +1436,8 @@ function applyHostedAppDefaultEdits() {
   ]);
   edit("apps/mobile/src/App.tsx", [
     [
-      'import { pipe } from "effect/Function";\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n',
-      'import { pipe } from "effect/Function";\n',
+      'import * as Function from "effect/Function";\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n',
+      'import * as Function from "effect/Function";\n',
     ],
     [
       'const appLinking = {\n  prefixes: [\n    Linking.createURL("/"),\n    "c9n://",\n    "c9n-dev://",\n    "c9n-preview://",\n    DEFAULT_HOSTED_APP_URL,\n  ],\n  config: { initialRouteName: "Home" },',
@@ -1364,50 +1456,62 @@ function applyHostedAppDefaultEdits() {
   ]);
   edit("apps/server/src/auth/McpOAuth.test.ts", [
     [
-      'import * as Clock from "effect/Clock";\nimport * as Context from "effect/Context";',
-      'import * as Clock from "effect/Clock";\nimport * as ConfigProvider from "effect/ConfigProvider";\nimport * as Context from "effect/Context";',
+      'import * as Clock from "effect/Clock";\nimport * as Effect from "effect/Effect";',
+      'import * as Clock from "effect/Clock";\nimport * as ConfigProvider from "effect/ConfigProvider";\nimport * as Effect from "effect/Effect";',
     ],
     [
-      '  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,\n  linkState: EnvironmentCloudLinkStateResult,\n) =>\n  Layer.mergeAll(',
-      '  capture: (auth: EnvironmentAuth.EnvironmentAuth["Service"]) => void,\n  linkState: EnvironmentCloudLinkStateResult,\n  hostedAppUrl?: string,\n) =>\n  Layer.mergeAll(',
+      "  linkState: McpOAuthHttp.McpOAuthCloudLinkState,\n) =>\n  Layer.mergeAll(",
+      "  linkState: McpOAuthHttp.McpOAuthCloudLinkState,\n  hostedAppUrl?: string,\n) =>\n  Layer.mergeAll(",
     ],
     [
-      "            Layer.mock(CloudLink.CloudLink)({ linkState: () => Effect.succeed(linkState) }),\n          ),",
-      "            Layer.mock(CloudLink.CloudLink)({ linkState: () => Effect.succeed(linkState) }),\n          ),\n          Layer.provide(\n            ConfigProvider.layer(\n              ConfigProvider.fromEnv({\n                env: hostedAppUrl === undefined ? {} : { T3CODE_HOSTED_APP_URL: hostedAppUrl },\n              }),\n            ),\n          ),",
+      "          Layer.provide(McpOAuth.layer),\n          Layer.provide(ServerSettings.layerTest()),\n",
+      "          Layer.provide(McpOAuth.layer),\n          Layer.provide(ServerSettings.layerTest()),\n          Layer.provide(\n            ConfigProvider.layer(\n              ConfigProvider.fromEnv({\n                env: hostedAppUrl === undefined ? {} : { T3CODE_HOSTED_APP_URL: hostedAppUrl },\n              }),\n            ),\n          ),\n",
     ],
     [
       '  use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,\n  linkState = notLinked,\n) =>\n  Effect.gen(function* () {',
       '  use: (handler: Handler, auth: EnvironmentAuth.EnvironmentAuth["Service"]) => Effect.Effect<A, E>,\n  linkState = notLinked,\n  hostedAppUrl?: string,\n) =>\n  Effect.gen(function* () {',
     ],
     [
-      "    const layerRoutes = makeLayerRoutes((auth) => {\n      routerAuth = auth;\n    }, linkState);\n    return yield* Effect.acquireUseRelease(",
-      "    const layerRoutes = makeLayerRoutes(\n      (auth) => {\n        routerAuth = auth;\n      },\n      linkState,\n      hostedAppUrl,\n    );\n    return yield* Effect.acquireUseRelease(",
+      "    const layerRoutes = makeLayerRoutes((auth) => {\n      routerAuth = auth;\n    }, linkState).pipe(",
+      "    const layerRoutes = makeLayerRoutes(\n      (auth) => {\n        routerAuth = auth;\n      },\n      linkState,\n      hostedAppUrl,\n    ).pipe(",
     ],
     [
       'it.effect(\n  "sends an app sign-in on the linked tunnel to the hosted app, and a link to its own page",\n  () =>\n    Effect.gen(function* () {\n      const handoff = (tunnelHostname: string, peerLink = false) =>\n        withRoutes(',
       'it.effect(\n  "sends an app sign-in on the linked tunnel to the configured hosted app, and a link to its own page",\n  () =>\n    Effect.gen(function* () {\n      const handoff = (tunnelHostname: string, peerLink = false, hostedAppUrl?: string) =>\n        withRoutes(',
     ],
     [
-      '          { ...notLinked, linked: true, cloudUserId: "user_1", tunnelHostname },\n        );\n\n      const onTunnel = yield* handoff("box.example.ts.net");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe("https://app.t3.codes/approve-agent");\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
-      '          { ...notLinked, linked: true, cloudUserId: "user_1", tunnelHostname },\n          hostedAppUrl,\n        );\n\n      const unconfigured = yield* handoff("box.example.ts.net");\n      expect(unconfigured.location).toBe(`/connect-agent?${unconfigured.query}`);\n\n      const onTunnel = yield* handoff("box.example.ts.net", false, "https://hosted.example.test");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe(\n        "https://hosted.example.test/approve-agent",\n      );\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
+      '          { ...notLinked, linked: true, tunnelHostname },\n        );\n\n      const onTunnel = yield* handoff("box.example.ts.net");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe("https://app.t3.codes/approve-agent");\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
+      '          { ...notLinked, linked: true, tunnelHostname },\n          hostedAppUrl,\n        );\n\n      const unconfigured = yield* handoff("box.example.ts.net");\n      expect(unconfigured.location).toBe(`/connect-agent?${unconfigured.query}`);\n\n      const onTunnel = yield* handoff("box.example.ts.net", false, "https://hosted.example.test");\n      const hosted = new URL(onTunnel.location);\n      expect(`${hosted.origin}${hosted.pathname}`).toBe(\n        "https://hosted.example.test/approve-agent",\n      );\n      expect(hosted.searchParams.get("environment")).toEqual(expect.any(String));',
     ],
     [
       '\n      const elsewhere = yield* handoff("other.t3coderelay.com");\n      expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);\n      const peerLink = yield* handoff("box.example.ts.net", true);\n      expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);',
       '\n      const elsewhere = yield* handoff(\n        "other.t3coderelay.com",\n        false,\n        "https://hosted.example.test",\n      );\n      expect(elsewhere.location).toBe(`/connect-agent?${elsewhere.query}`);\n      const peerLink = yield* handoff("box.example.ts.net", true, "https://hosted.example.test");\n      expect(peerLink.location).toBe(`/connect-agent?${peerLink.query}`);',
     ],
+    [
+      'it.effect(\n  "gives outside clients thread links that do not need C9N Connect when a policy turns it off",\n  () => {\n    const layerPolicy = ManagedPolicy.layerTest({\n      schemaVersion: 1,\n      organization: "Example",\n      limits: { connect: false },\n    });',
+      'it.effect.each([{ connect: false }, { connect: true }])(\n  "gives outside clients thread links to this server without a hosted app, C9N Connect allowed: $connect",\n  (limits) => {\n    const layerPolicy = ManagedPolicy.layerTest({\n      schemaVersion: 1,\n      organization: "Example",\n      limits,\n    });',
+    ],
+    [
+      '          new Request("http://127.0.0.1:39123/mcp", {\n            headers: { authorization: `Bearer ${client.token}` },',
+      '          new Request("http://127.0.0.1:39123/mcp", {\n            headers: { host: "127.0.0.1:39123", authorization: `Bearer ${client.token}` },',
+    ],
+    [
+      '      expect(link.startsWith("https://app.t3.codes/")).toBe(false);',
+      '      expect(link.startsWith("http://127.0.0.1:39123/")).toBe(true);',
+    ],
   ]);
   edit("apps/server/src/auth/McpOAuth.ts", [
     [
-      '} from "@t3tools/contracts";\nimport { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\nimport { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
-      '} from "@t3tools/contracts";\nimport { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
+      'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\nimport { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
+      'import { encodeOAuthScope } from "@t3tools/shared/oauthScope";',
     ],
     [
       '    const environmentId = yield* environment.getEnvironmentId;\n    const hostedAppUrl = yield* hostedAppUrlConfig.pipe(\n      Effect.catch((cause) =>\n        Effect.logWarning("Outside MCP clients get app.t3.codes thread links", { cause }).pipe(\n          Effect.as(DEFAULT_HOSTED_APP_URL),\n        ),',
       '    const environmentId = yield* environment.getEnvironmentId;\n    const hostedAppUrl = Option.getOrUndefined(\n      yield* hostedAppUrlConfig.pipe(\n        Effect.catch((cause) =>\n          Effect.logWarning("Outside MCP clients get thread links the hosted app cannot open", {\n            cause,\n          }).pipe(Effect.as(Option.none<string>())),\n        ),',
     ],
     [
-      "                  linkExpiresAt: client.linkExpiresAt,\n                  ...(client.peerLink ? {} : { hostedAppUrl }),\n                },",
-      "                  linkExpiresAt: client.linkExpiresAt,\n                  ...(client.peerLink || hostedAppUrl === undefined ? {} : { hostedAppUrl }),\n                },",
+      "    // Without C9N Connect the hosted app cannot reach this server; link to the origin the client used.\n    const threadLinkOrigin = (request: HttpServerRequest.HttpServerRequest) =>\n      connectAllowed ? hostedAppUrl : requestUrls(request).issuer;",
+      "    // Without C9N Connect, or a hosted app of our own, link to the origin the client used.\n    const threadLinkOrigin = (request: HttpServerRequest.HttpServerRequest) =>\n      connectAllowed && hostedAppUrl !== undefined ? hostedAppUrl : requestUrls(request).issuer;",
     ],
   ]);
   edit("apps/server/src/auth/mcpOAuthHttp.ts", [
@@ -1416,8 +1520,8 @@ function applyHostedAppDefaultEdits() {
       '\nimport * as CloudLink from "../cloud/CloudLink.ts";\nimport { hostedAppUrlConfig } from "../cloud/publicConfig.ts";\nimport * as ServerEnvironment from "../environment/ServerEnvironment.ts";',
     ],
     [
-      '    const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;\n    const hostedAppUrl = yield* agentApprovalAppUrlConfig.pipe(\n      Effect.orElseSucceed(() => DEFAULT_HOSTED_APP_URL),\n    );\n    // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n    const hostedApprovalUrl = (issuer: string, search: string) =>\n      cloudLink.linkState().pipe(\n        Effect.flatMap((state) =>\n          state.linked && !state.linkRevoked && state.tunnelHostname === new URL(issuer).hostname\n            ? serverEnvironment.getEnvironmentId.pipe(\n                Effect.map((environmentId) => {\n                  const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl);\n                  url.search = search;\n                  url.searchParams.set("environment", environmentId);\n                  return Option.some(url.toString());\n                }),\n              )\n            : Effect.succeedNone,\n        ),\n        Effect.orElseSucceed(Option.none),\n      );\n    const protectedResource = () =>',
-      '    const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;\n    const hostedAppUrl = yield* hostedAppUrlConfig.pipe(\n      Effect.orElseSucceed(() => Option.none<string>()),\n    );\n    // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n    // Without a hosted app of our own there is no such page, and the owner approves on this one.\n    const hostedApprovalUrl = (issuer: string, search: string) =>\n      Option.isNone(hostedAppUrl)\n        ? Effect.succeedNone\n        : cloudLink.linkState().pipe(\n            Effect.flatMap((state) =>\n              state.linked &&\n              !state.linkRevoked &&\n              state.tunnelHostname === new URL(issuer).hostname\n                ? serverEnvironment.getEnvironmentId.pipe(\n                    Effect.map((environmentId) => {\n                      const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl.value);\n                      url.search = search;\n                      url.searchParams.set("environment", environmentId);\n                      return Option.some(url.toString());\n                    }),\n                  )\n                : Effect.succeedNone,\n            ),\n            Effect.orElseSucceed(Option.none),\n          );\n    const protectedResource = () =>',
+      '      const hostedAppUrl = yield* agentApprovalAppUrlConfig.pipe(\n        Effect.orElseSucceed(() => DEFAULT_HOSTED_APP_URL),\n      );\n      // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n      const hostedApprovalUrl = (issuer: string, search: string) =>\n        readLinkState().pipe(\n          Effect.flatMap((state) =>\n            state.linked && !state.linkRevoked && state.tunnelHostname === new URL(issuer).hostname\n              ? serverEnvironment.getEnvironmentId.pipe(\n                  Effect.map((environmentId) => {\n                    const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl);\n                    url.search = search;\n                    url.searchParams.set("environment", environmentId);\n                    return Option.some(url.toString());\n                  }),\n                )\n              : Effect.succeedNone,\n          ),\n          Effect.orElseSucceed(Option.none),\n        );\n',
+      '      const hostedAppUrl = yield* hostedAppUrlConfig.pipe(\n        Effect.orElseSucceed(() => Option.none<string>()),\n      );\n      // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.\n      // Without a hosted app of our own there is no such page, and the owner approves on this one.\n      const hostedApprovalUrl = (issuer: string, search: string) =>\n        Option.isNone(hostedAppUrl)\n          ? Effect.succeedNone\n          : readLinkState().pipe(\n              Effect.flatMap((state) =>\n                state.linked &&\n                !state.linkRevoked &&\n                state.tunnelHostname === new URL(issuer).hostname\n                  ? serverEnvironment.getEnvironmentId.pipe(\n                      Effect.map((environmentId) => {\n                        const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl.value);\n                        url.search = search;\n                        url.searchParams.set("environment", environmentId);\n                        return Option.some(url.toString());\n                      }),\n                    )\n                  : Effect.succeedNone,\n              ),\n              Effect.orElseSucceed(Option.none),\n            );\n',
     ],
   ]);
   edit("apps/server/src/cloud/CliTokenManager.ts", [
@@ -1446,8 +1550,8 @@ function applyHostedAppDefaultEdits() {
       'import { connectLoopbackRedirectUri, CONNECT_OAUTH_SCOPES } from "@t3tools/shared/connectAuth";\nimport { clerkFrontendApiUrlFromPublishableKey } from "@t3tools/shared/relayAuth";',
     ],
     [
-      'declare const __T3CODE_BUILD_RELAY_URL__: string | undefined;\ndeclare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;\ndeclare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;',
-      "declare const __T3CODE_BUILD_RELAY_URL__: string | undefined;\ndeclare const __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: string | undefined;",
+      'declare const __T3CODE_BUILD_CHANNEL__: "nightly" | "latest" | undefined;\ndeclare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: string | undefined;',
+      "declare const __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: string | undefined;",
     ],
     [
       '\nexport const hostedAppUrlConfig = makePublicValueConfig(\n  "T3CODE_HOSTED_APP_URL",\n  DEFAULT_HOSTED_APP_URL,\n).pipe(Config.mapEffect(validateHostedAppUrl));\n\nconst NIGHTLY_HOSTED_APP_URL = "https://nightly.app.t3.codes";\n\n/**\n * Where agent sign-ins on the C9N Connect address are approved. A nightly build defaults to the\n * nightly hosted app, which ships the same approval page; app.t3.codes serves stable.\n */\nexport const agentApprovalAppUrlConfig = makePublicValueConfig(\n  "T3CODE_HOSTED_APP_URL",\n  typeof __T3CODE_BUILD_CHANNEL__ !== "undefined" && __T3CODE_BUILD_CHANNEL__ === "nightly"\n    ? NIGHTLY_HOSTED_APP_URL\n    : DEFAULT_HOSTED_APP_URL,\n).pipe(Config.mapEffect(validateHostedAppUrl));\n',
@@ -1480,22 +1584,18 @@ function applyHostedAppDefaultEdits() {
   ]);
   edit("apps/web/src/hostedPairing.test.ts", [
     [
-      "import {\n  buildHostedPairingUrl,\n  hasHostedPairingRequest,\n  readHostedPairingRequest,",
-      "import {\n  buildHostedChannelSelectionUrl,\n  buildHostedPairingUrl,\n  configuredHostedAppUrl,\n  hasHostedPairingRequest,\n  isHostedStaticApp,\n  readHostedPairingRequest,",
+      'import { describe, expect, it } from "vite-plus/test";\n\nimport { hasHostedPairingRequest, readHostedPairingRequest } from "./hostedPairing";\n\ndescribe("hostedPairing", () => {\n',
+      'import { afterEach, describe, expect, it, vi } from "vite-plus/test";\n\nimport {\n  buildHostedChannelSelectionUrl,\n  configuredHostedAppUrl,\n  hasHostedPairingRequest,\n  isHostedStaticApp,\n  readHostedPairingRequest,\n} from "./hostedPairing";\n\ndescribe("hostedPairing", () => {\n  afterEach(() => {\n    vi.unstubAllEnvs();\n  });\n\n',
     ],
     [
-      '        token: "pairing-token",\n        label: "Workstation",\n      }),\n    );\n',
-      '        token: "pairing-token",\n        label: "Workstation",\n      })!,\n    );\n',
-    ],
-    [
-      '    expect(url.searchParams.has("token")).toBe(false);\n    expect(url.hash).toBe("#token=pairing-token");\n  });\n});\n',
-      '    expect(url.searchParams.has("token")).toBe(false);\n    expect(url.hash).toBe("#token=pairing-token");\n  });\n\n  it("has no hosted app, and builds no link to one, until VITE_HOSTED_APP_URL names it", () => {\n    vi.stubEnv("VITE_HOSTED_APP_URL", "");\n\n    expect(configuredHostedAppUrl()).toBeUndefined();\n    expect(isHostedStaticApp(new URL("https://app.t3.codes/pair"))).toBe(false);\n    expect(buildHostedPairingUrl({ host: "https://backend.example.com", token: "t" })).toBeNull();\n    expect(buildHostedChannelSelectionUrl({ channel: "nightly" })).toBeNull();\n  });\n});\n',
+      "    expect(hasHostedPairingRequest(url)).toBe(true);\n  });\n});\n",
+      '    expect(hasHostedPairingRequest(url)).toBe(true);\n  });\n\n  it("has no hosted app, and builds no link to one, until VITE_HOSTED_APP_URL names it", () => {\n    vi.stubEnv("VITE_HOSTED_APP_URL", "");\n\n    expect(configuredHostedAppUrl()).toBeUndefined();\n    expect(isHostedStaticApp(new URL("https://app.t3.codes/pair"))).toBe(false);\n    expect(buildHostedChannelSelectionUrl({ channel: "nightly" })).toBeNull();\n  });\n});\n',
     ],
   ]);
   edit("apps/web/src/hostedPairing.ts", [
     [
-      'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n\nimport { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";',
-      'import { getPairingTokenFromUrl, setPairingTokenOnUrl } from "@t3tools/shared/remote";',
+      'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\n\nimport { getPairingTokenFromUrl } from "@t3tools/shared/remote";',
+      'import { getPairingTokenFromUrl } from "@t3tools/shared/remote";',
     ],
     [
       "\nexport function configuredHostedAppUrl(): string {\n  return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;\n}",
@@ -1506,21 +1606,50 @@ function applyHostedAppDefaultEdits() {
       "\n  const hostedAppUrl = configuredHostedAppUrl();\n  const hostedOrigin = hostedAppUrl === undefined ? null : originFromUrl(hostedAppUrl);\n  return hostedOrigin !== null && (url ?? new URL(window.location.href)).origin === hostedOrigin;",
     ],
     [
-      '  readonly label?: string | null;\n}): string {\n  const url = new URL("/pair", configuredHostedAppUrl());\n  url.searchParams.set("host", input.host);',
-      '  readonly label?: string | null;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/pair", hostedAppUrl);\n  url.searchParams.set("host", input.host);',
-    ],
-    [
       '  readonly channel: HostedAppChannel;\n}): string {\n  const url = new URL("/__t3code/channel", configuredHostedAppUrl());\n  url.searchParams.set("channel", input.channel);',
       '  readonly channel: HostedAppChannel;\n}): string | null {\n  const hostedAppUrl = configuredHostedAppUrl();\n  if (hostedAppUrl === undefined) return null;\n  const url = new URL("/__t3code/channel", hostedAppUrl);\n  url.searchParams.set("channel", input.channel);',
     ],
   ]);
   // With no hosted app, chat links read thread routes on the page's and the server's origins only.
-  edit("apps/web/src/components/ChatMarkdown.tsx", [
+  edit("apps/web/src/components/chat/MarkdownThreadLink.tsx", [
     [
-      "    window.location.origin,\n    configuredHostedAppUrl(),\n",
-      '    window.location.origin,\n    configuredHostedAppUrl() ?? "",\n',
+      "  window.location.origin,\n  configuredHostedAppUrl(),\n",
+      '  window.location.origin,\n  configuredHostedAppUrl() ?? "",\n',
     ],
   ]);
+  // A pairing link to share is the environment's own address while there is no hosted app to open.
+  edit("packages/client-runtime/src/environmentAccess.ts", [
+    [
+      '  credential: string,\n  hostedAppUrl: string,\n): string | null {\n  if (new URL(endpointUrl).protocol !== "https:") {',
+      '  credential: string,\n  hostedAppUrl: string | undefined,\n): string | null {\n  if (hostedAppUrl === undefined || new URL(endpointUrl).protocol !== "https:") {',
+    ],
+    [
+      "  endpoint: AdvertisedEndpoint,\n  credential: string,\n  hostedAppUrl: string,\n): string {",
+      "  endpoint: AdvertisedEndpoint,\n  credential: string,\n  hostedAppUrl: string | undefined,\n): string {",
+    ],
+    [
+      "    readonly credential: string;\n    readonly hostedAppUrl: string;\n  },",
+      "    readonly credential: string;\n    /** This build's hosted app, or undefined when it has none. */\n    readonly hostedAppUrl: string | undefined;\n  },",
+    ],
+  ]);
+  edit("packages/client-runtime/src/environmentAccess.test.ts", [
+    [
+      '  it("offers nothing when the environment is only known by a loopback address", () => {\n',
+      '  it("offers the address itself, not a hosted page, while the build has no hosted app", () => {\n    const saved = bearer("https://host.t3.example/");\n    const options = pairingShareOptions({\n      endpoints: connectedPairingEndpoints({\n        entry: { ...saved, enabled: true },\n        directEndpoints: undefined,\n        prepared: { target: relayTarget, httpBaseUrl: "https://host.t3.example/" },\n        connectHttpBaseUrl: "https://host.t3.example/",\n      }),\n      credential: "CODE",\n      hostedAppUrl: undefined,\n    });\n\n    expect(options.map(({ url }) => url)).toEqual(["https://host.t3.example/pair#token=CODE"]);\n  });\n\n  it("offers nothing when the environment is only known by a loopback address", () => {\n',
+    ],
+  ]);
+  for (const file of [
+    "apps/mobile/src/features/settings/access/useEnvironmentAccess.ts",
+    "apps/mobile-nitro/src/features/settings/environmentAccess.ts",
+  ]) {
+    edit(file, [
+      [
+        'import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";\nimport * as Option from "effect/Option";\n',
+        'import * as Option from "effect/Option";\n',
+      ],
+      ["      hostedAppUrl: DEFAULT_HOSTED_APP_URL,\n", "      hostedAppUrl: undefined,\n"],
+    ]);
+  }
   // Copying a thread gives the app's own link while no hosted app is configured.
   edit("apps/web/src/hooks/useCopyToClipboard.test.ts", [
     ['      value: "https://app.t3.codes/threads/env-', '      value: "t3-thread://v2/env-'],
@@ -1670,7 +1799,7 @@ function saveI18nSidecar() {
 
 // Upstream's catalogs as a second source: a key an earlier rebrand renamed (often only its
 // $context) has no translation left here to carry over, but upstream still has it.
-function upstreamCatalogs(ref) {
+function catalogsAt(ref) {
   const show = (file) =>
     JSON.parse(
       NodeChildProcess.execFileSync("git", ["show", `${ref}:${file}`], {
@@ -1695,9 +1824,36 @@ function upstreamCatalogs(ref) {
 function remapI18n(ref) {
   if (!NodeFS.existsSync(SIDECAR)) throw new Error("run `apply` before `i18n-remap`");
   const report = remapFrom(JSON.parse(NodeFS.readFileSync(SIDECAR, "utf8")), false);
-  if (ref) report.push(...remapFrom(upstreamCatalogs(ref), true).map((line) => `${ref}: ${line}`));
+  if (ref) {
+    const upstream = catalogsAt(ref);
+    report.push(...remapFrom(upstream, true).map((line) => `${ref}: ${line}`));
+    report.push(...restoreForkTranslations(upstream, catalogsAt("origin/main")));
+  }
   NodeFS.rmSync(SIDECAR);
   console.log(report.join("\n"));
+}
+
+// A merge takes upstream's catalogs whole, without the texts only this fork has, such as the
+// team links. Their keys stay the same, so copy their translations back from the fork's main.
+function restoreForkTranslations(upstream, fork) {
+  const report = [];
+  for (const dir of CATALOG_DIRS) {
+    const english = readJson(`${dir}/en.json`);
+    const forkKeys = Object.keys(english).filter((key) => !(key in upstream[dir].english));
+    for (const [file, forkLocale] of Object.entries(fork[dir].locales)) {
+      const locale = readJson(`${dir}/${file}`);
+      const lost = forkKeys.filter(
+        (key) =>
+          key in forkLocale &&
+          JSON.stringify(locale[key]) === JSON.stringify(english[key]) &&
+          JSON.stringify(forkLocale[key]) !== JSON.stringify(english[key]),
+      );
+      for (const key of lost) locale[key] = forkLocale[key];
+      if (lost.length > 0) write(`${dir}/${file}`, `${JSON.stringify(locale, null, 2)}\n`);
+      report.push(`origin/main: ${dir}/${file}: restored ${lost.length}`);
+    }
+  }
+  return report;
 }
 
 // oneToOne (the upstream pass): a short text such as "Plan" can mean different things, so only
@@ -1782,6 +1938,10 @@ function check() {
     console.error(`T3 branding left in ${leftovers.length} files:\n${leftovers.join("\n")}`);
     process.exit(1);
   }
+  if (/T3 Code/.test(readText(WRAPPED_BUNDLE) ?? "")) {
+    console.error(`${WRAPPED_BUNDLE} is upstream's; run node scripts/generate-mobile-wrapped.ts`);
+    process.exit(1);
+  }
   // The .env.example edits match exact lines; a new upstream setting would slip past them.
   const upstreamSettings = (readText(".env.example") ?? "")
     .split("\n")
@@ -1801,13 +1961,14 @@ function check() {
   console.log("no rebrandable T3 branding left");
 }
 
-// Strings untranslated now but translated at `ref` (other than product names). Exits 1 on loss.
-function i18nAudit(ref) {
+// Strings untranslated now but translated at `ref` (other than product names). Texts that `owner`
+// has too are left out: whether to translate those is its choice. Exits 1 on loss.
+function i18nAudit(ref, owner) {
   const lost = [];
   for (const dir of CATALOG_DIRS) {
-    const atRef = (file) =>
+    const atRef = (file, at = ref) =>
       JSON.parse(
-        NodeChildProcess.execFileSync("git", ["show", `${ref}:${dir}/${file}`], {
+        NodeChildProcess.execFileSync("git", ["show", `${at}:${dir}/${file}`], {
           cwd: ROOT,
           maxBuffer: 1 << 28,
         }).toString(),
@@ -1818,14 +1979,15 @@ function i18nAudit(ref) {
           .filter((key) => JSON.stringify(locale[key]) === JSON.stringify(english[key]))
           .map((key) => JSON.stringify(english[key])),
       );
+    const rebranded = (english) =>
+      Object.values(english).map((text) => rebrandText(JSON.stringify(text)));
     const englishBefore = atRef("en.json");
     const englishNow = readJson(`${dir}/en.json`);
+    const known = new Set(rebranded(englishBefore));
+    if (owner) for (const text of rebranded(atRef("en.json", owner))) known.delete(text);
     for (const file of NodeFS.readdirSync(NodePath.join(ROOT, dir))) {
       if (file === "en.json" || !file.endsWith(".json")) continue;
       const before = untranslated(englishBefore, atRef(file));
-      const known = new Set(
-        Object.values(englishBefore).map((text) => rebrandText(JSON.stringify(text))),
-      );
       for (const text of untranslated(englishNow, readJson(`${dir}/${file}`))) {
         if (before.has(text) || !known.has(text)) continue;
         if (before.has(text.replace(/C9N Connect/g, "T3 Connect").replace(/C9N Work/g, "T3 Code")))
@@ -1990,12 +2152,12 @@ else if (command === "apply") apply();
 else if (command === "i18n-remap") remapI18n(process.argv[3]);
 else if (command === "check") check();
 else if (command === "context-budget") contextBudget();
-else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main");
+else if (command === "i18n-audit") i18nAudit(process.argv[3] ?? "upstream/main", process.argv[4]);
 else if (command === "merge-latest-mac") mergeLatestMac(process.argv[3], process.argv[4]);
 else if (command === "release-version") releaseVersion(process.argv[3]);
 else {
   console.error(
-    "usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref] | release-version <version>",
+    "usage: c9n-work.mjs apply | i18n-remap | check | i18n-audit [ref] [owner] | release-version <version>",
   );
   process.exit(2);
 }

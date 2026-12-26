@@ -224,7 +224,7 @@ const preparedEndpoint = (target: CloudLinkTarget, m: M) =>
     ),
   );
 
-/** Runs the environment's T3 Connect reachability check now; the link state then reports it. */
+/** Runs the environment's C9N Connect reachability check now; the link state then reports it. */
 const checkCloudReachability = Effect.fn("linkEnvironment.checkCloudReachability")(
   function* (input: { readonly target: CloudLinkTarget }) {
     return yield* connectRequest(
@@ -235,9 +235,9 @@ const checkCloudReachability = Effect.fn("linkEnvironment.checkCloudReachability
         request: ({ client, headers }) => client.checkReachability({ headers }),
       },
       {
-        message: msg("Could not check T3 Connect."),
+        message: msg("Could not check C9N Connect."),
         withDetail: ({ detail }: { detail: string }) =>
-          msg`Could not check T3 Connect: ${{ detail }}`,
+          msg`Could not check C9N Connect: ${{ detail }}`,
       },
     );
   },
@@ -292,7 +292,7 @@ export const unlinkEnvironmentFromCloud = Effect.fn("linkEnvironment.unlinkEnvir
       input.throughTunnel === true ? TUNNEL_UNLINK_TIMEOUT_MS : CLOUD_LINK_REQUEST_TIMEOUT_MS,
     );
     // The tunnel closes before the environment can answer through it. Removing the link from
-    // T3 Connect below ends the tunnel either way, so only an answer counts as a refusal here.
+    // C9N Connect below ends the tunnel either way, so only an answer counts as a refusal here.
     yield* input.throughTunnel === true && relayUrl && input.clerkToken
       ? local.pipe(
           Effect.catchIf(
@@ -314,7 +314,7 @@ export const unlinkEnvironmentFromCloud = Effect.fn("linkEnvironment.unlinkEnvir
             decodedRelayClientError(
               m(
                 msg(
-                  "Disconnected locally, but T3 Connect did not confirm it removed this environment",
+                  "Disconnected locally, but C9N Connect did not confirm it removed this environment",
                 ),
               ),
               m,
@@ -454,7 +454,7 @@ type CloudLinkRuntime<R, E> = Atom.AtomRuntime<
   E
 >;
 
-/** An environment's T3 Connect link, which only a session that may read the relay gets. */
+/** An environment's C9N Connect link, which only a session that may read the relay gets. */
 export const createCloudLinkStateAtom = <R, E>(runtime: CloudLinkRuntime<R, E>) =>
   Atom.family((environmentId: EnvironmentId) =>
     runtime
@@ -466,7 +466,7 @@ export const createCloudLinkStateAtom = <R, E>(runtime: CloudLinkRuntime<R, E>) 
       ),
   );
 
-/** The writes behind the T3 Connect settings, one at a time per environment. */
+/** The writes behind the C9N Connect settings, one at a time per environment. */
 export function createCloudLinkCommands<R, E>(
   runtime: CloudLinkRuntime<R, E>,
   client: string,
@@ -593,9 +593,9 @@ export async function reconcileCloudLink(
   const canManageLink = () =>
     client.hasScope(AuthRelayReadScope) && client.hasScope(AuthRelayWriteScope);
   const noPermission = msg(
-    "This connection needs permission to view and manage T3 Connect settings.",
+    "This connection needs permission to view and manage C9N Connect settings.",
   );
-  const unread = msg("Wait until the current T3 Connect settings can be read.");
+  const unread = msg("Wait until the current C9N Connect settings can be read.");
   const wantsLink = desired.managedTunnel || desired.publish;
 
   if (!canManageLink()) return refused(noPermission);
@@ -618,7 +618,7 @@ export async function reconcileCloudLink(
       // Only the relay delete fails with a relay error, and it runs after the local unlink.
       return failure(unlinked, (cause) =>
         isCloudEnvironmentLinkError(cause) && isManagedRelayClientError(cause.cause)
-          ? msg("Disconnected here, but T3 Connect still lists it. Remove it in Account.")
+          ? msg("Disconnected here, but C9N Connect still lists it. Remove it in Account.")
           : undefined,
       );
     }
@@ -626,11 +626,11 @@ export async function reconcileCloudLink(
     const state = client.readState();
     if (state === null) return refused(unread);
     if (token._tag === "Failure") return failure(token);
-    if (!token.value) return refused(msg("Sign in to T3 Connect before enabling this."));
+    if (!token.value) return refused(msg("Sign in to C9N Connect before enabling this."));
     if (cloudChangeReplacesLink(state, relayProviderKind, desired)) {
       if (!client.canConfigureRelay()) {
         return refused(
-          msg("This connection needs the relay configuration permission to configure T3 Connect."),
+          msg("This connection needs the relay configuration permission to configure C9N Connect."),
         );
       }
       const linked = await client.link({
@@ -680,13 +680,13 @@ export function cloudLinkChangeFailure(change: CloudLinkChange, resolve: M): str
     case "interrupted":
       return resolve(msg("The connection dropped before this finished."));
     case "tunnel-limit":
-      return resolve(msg("Your T3 Connect account is out of tunnels."));
+      return resolve(msg("Your C9N Connect account is out of tunnels."));
     case "failed":
       return (
         (change.reason === undefined ? null : resolve(change.reason)) ??
         relayFailureReason(change.cause, resolve) ??
         thrownErrorMessage(change.cause, resolve) ??
-        resolve(msg("Could not update T3 Connect access."))
+        resolve(msg("Could not update C9N Connect access."))
       );
   }
 }

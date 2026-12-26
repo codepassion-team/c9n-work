@@ -52,7 +52,7 @@ export const EMPTY_MCP_PROVIDER_SESSION_TOOLS: McpProviderSessionTools = {
   fingerprint: "",
 };
 
-/** Where an agent runs and what it would pass to a command server it starts itself. T3 adds the thread. */
+/** Where an agent runs and what it would pass to a command server it starts itself. C9N Work adds the thread. */
 export interface McpCommandHost {
   readonly agent: string;
   readonly cwd: string;
@@ -77,7 +77,7 @@ export interface McpProviderSessionConfig {
   readonly refreshGatewayTools?: (
     thread: OrchestrationV2AppThread,
   ) => Effect.Effect<McpProviderSessionConfig | undefined>;
-  /** Set while T3 can start command servers itself; see `withCommandsOnFirstUse`. */
+  /** Set while C9N Work can start command servers itself; see `withCommandsOnFirstUse`. */
   readonly relayCommands?: (
     session: McpProviderSessionConfig,
     host: McpCommandHost,
@@ -88,7 +88,7 @@ export interface McpProviderSessionConfig {
     | { readonly id: ProjectId; readonly servers: ReadonlySet<string> }
     | undefined;
   /**
-   * MCP gateway: whether T3 must sign this routed server in again before it can serve it.
+   * MCP gateway: whether C9N Work must sign this routed server in again before it can serve it.
    * Only then should Settings offer sign-in for a failed startup.
    */
   readonly gatewaySignInRequired?: (server: string) => Effect.Effect<boolean>;
@@ -111,7 +111,7 @@ export function withAgentDeviceEnvironment(
 }
 
 /**
- * The session to give an agent: its command servers become T3 addresses that start the command on
+ * The session to give an agent: its command servers become C9N Work addresses that start the command on
  * the first call. Read other things, such as which servers the user added, from the original.
  */
 export const withCommandsOnFirstUse = (

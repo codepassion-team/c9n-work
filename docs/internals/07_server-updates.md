@@ -21,8 +21,8 @@ after a timeout, since they have already run the migrations that are too slow. A
 `t3 update` passes the same arguments, but must never be refused this way: it has no deadline and is
 the way out. Only the server's own request runs the preflight with the launcher's context and no
 agent thread id. A local update clears the context, but older CLIs pass on what their shell
-inherited. T3 terminals and most agents set the thread id, which covers those; an agent shell that
-does not can still be refused, so the message says to use a terminal outside T3 Code.
+inherited. C9N Work terminals and most agents set the thread id, which covers those; an agent shell that
+does not can still be refused, so the message says to use a terminal outside C9N Work.
 
 Installations use exact versions and stage/preflight before publishing an immutable runtime so
 restarts never depend on npm cache eviction or a moving tag.

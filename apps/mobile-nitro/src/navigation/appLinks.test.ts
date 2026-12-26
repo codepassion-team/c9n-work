@@ -63,11 +63,11 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "NavigationTabs" },
     });
-    expect(parseAppLink("t3code://settings/navigation-tabs")).toEqual({
+    expect(parseAppLink("c9n://settings/navigation-tabs")).toEqual({
       kind: "settings",
       screen: { name: "NavigationTabs" },
     });
-    expect(parseAppLink("t3code://settings/organization")).toEqual({
+    expect(parseAppLink("c9n://settings/organization")).toEqual({
       kind: "settings",
       screen: { name: "General" },
     });
@@ -203,15 +203,15 @@ describe("parseAppLink", () => {
     expect(parseAppLink("t3nitro://unknown/env/run")).toBeNull();
     expect(parseAppLink("t3nitro://workflows/env")).toBeNull();
     expect(parseAppLink("t3nitro://pull-requests/env/proj/repo/abc")).toBeNull();
-    expect(parseAppLink("t3code://settings/constructor")).toBeNull();
-    expect(parseAppLink("t3code://settings/voice/advanced/extra")).toBeNull();
-    expect(parseAppLink("t3code://settings/voice/other")).toBeNull();
-    expect(parseAppLink("t3code://new/other")).toBeNull();
-    expect(parseAppLink("t3code://new/project/extra")).toBeNull();
+    expect(parseAppLink("c9n://settings/constructor")).toBeNull();
+    expect(parseAppLink("c9n://settings/voice/advanced/extra")).toBeNull();
+    expect(parseAppLink("c9n://settings/voice/other")).toBeNull();
+    expect(parseAppLink("c9n://new/other")).toBeNull();
+    expect(parseAppLink("c9n://new/project/extra")).toBeNull();
   });
 
   it("maps classic thread-preferences, voice/advanced, and new/project links", () => {
-    expect(parseAppLink("t3code://settings/thread-preferences")).toEqual({
+    expect(parseAppLink("c9n://settings/thread-preferences")).toEqual({
       kind: "settings",
       screen: { name: "ServerSettings", page: "threads" },
     });
@@ -219,7 +219,7 @@ describe("parseAppLink", () => {
       kind: "settings",
       screen: { name: "VoiceAdvanced" },
     });
-    expect(parseAppLink("t3code://new/project")).toEqual({ kind: "new-chat" });
+    expect(parseAppLink("c9n://new/project")).toEqual({ kind: "new-chat" });
     expect(parseAppLink("https://app.t3.codes/new/project?prompt=Start+app")).toEqual({
       kind: "new-chat",
       promptSearch: "prompt=Start+app",

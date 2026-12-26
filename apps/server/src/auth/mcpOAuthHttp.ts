@@ -21,10 +21,8 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as HttpEffect from "effect/http/HttpEffect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
-
 import * as CloudLink from "../cloud/CloudLink.ts";
-import { agentApprovalAppUrlConfig } from "../cloud/publicConfig.ts";
+import { hostedAppUrlConfig } from "../cloud/publicConfig.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./EnvironmentAuth.ts";
 import * as McpOAuth from "./McpOAuth.ts";
@@ -92,26 +90,31 @@ export const layerWithLinkState = <E = never>(
       const oauth = yield* McpOAuth.McpOAuth;
       const environmentAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironmentIdentity;
-      const hostedAppUrl = yield* agentApprovalAppUrlConfig.pipe(
-        Effect.orElseSucceed(() => DEFAULT_HOSTED_APP_URL),
+      const hostedAppUrl = yield* hostedAppUrlConfig.pipe(
+        Effect.orElseSucceed(() => Option.none<string>()),
       );
-      // T3 Connect serves this host, so the owner can approve on the hosted app by signing in there.
+      // C9N Connect serves this host, so the owner can approve on the hosted app by signing in there.
+      // Without a hosted app of our own there is no such page, and the owner approves on this one.
       const hostedApprovalUrl = (issuer: string, search: string) =>
-        readLinkState().pipe(
-          Effect.flatMap((state) =>
-            state.linked && !state.linkRevoked && state.tunnelHostname === new URL(issuer).hostname
-              ? serverEnvironment.getEnvironmentId.pipe(
-                  Effect.map((environmentId) => {
-                    const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl);
-                    url.search = search;
-                    url.searchParams.set("environment", environmentId);
-                    return Option.some(url.toString());
-                  }),
-                )
-              : Effect.succeedNone,
-          ),
-          Effect.orElseSucceed(Option.none),
-        );
+        Option.isNone(hostedAppUrl)
+          ? Effect.succeedNone
+          : readLinkState().pipe(
+              Effect.flatMap((state) =>
+                state.linked &&
+                !state.linkRevoked &&
+                state.tunnelHostname === new URL(issuer).hostname
+                  ? serverEnvironment.getEnvironmentId.pipe(
+                      Effect.map((environmentId) => {
+                        const url = new URL(HOSTED_APPROVAL_PATH, hostedAppUrl.value);
+                        url.search = search;
+                        url.searchParams.set("environment", environmentId);
+                        return Option.some(url.toString());
+                      }),
+                    )
+                  : Effect.succeedNone,
+              ),
+              Effect.orElseSucceed(Option.none),
+            );
       const protectedResource = () =>
         requestUrls.pipe(Effect.map(McpOAuth.protectedResourceMetadata));
 
